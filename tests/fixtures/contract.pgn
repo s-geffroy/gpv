@@ -1,0 +1,30 @@
+[Event "ABI"]
+[White "Alpha, A"]
+[Black "Beta, B"]
+[Date "2001.01.01"]
+[Result "1-0"]
+
+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0
+
+[Event "ABI"]
+[White "Gamma, C"]
+[Black "Alpha, A"]
+[Date "2002.02.02"]
+[Result "0-1"]
+
+1. f3 e5 2. g4 Qh4# 0-1
+
+[Event "ABI"]
+[White "Beta, B"]
+[Black "Gamma, C"]
+[Date "2003.03.03"]
+[Result "1/2-1/2"]
+
+1. d4 d5 2. c4 e6 1/2-1/2
+
+[Event "ABI"]
+[White "Alpha, A"]
+[Black "Gamma, C"]
+[Result "*"]
+
+1. e4 c5 2. Nf3 d6 *

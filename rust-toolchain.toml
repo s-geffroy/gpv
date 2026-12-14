@@ -1,0 +1,4 @@
+# Toolchain of development and of the images (devenv/, server/). The oldest
+# supported one is `rust-version` in Cargo.toml.
+[toolchain]
+channel = "1.100.0"

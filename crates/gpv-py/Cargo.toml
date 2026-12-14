@@ -1,0 +1,29 @@
+[package]
+name = "gpv-py"
+description = "GP-V : binding Python natif (AAPI08)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "_gpv"
+crate-type = ["cdylib"]
+
+[dependencies]
+gpv-export = { path = "../gpv-export" }
+gpv-ffi = { path = "../gpv-ffi" }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+
+# PyO3 expands to unsafe code; this crate writes none itself.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+arithmetic_side_effects = "warn"

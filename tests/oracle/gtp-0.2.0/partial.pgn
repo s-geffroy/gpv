@@ -1,0 +1,9 @@
+[Event "ok"]
+[Result "*"]
+
+1. e4 e5 *
+
+[Event "illegal"]
+[Result "*"]
+
+1. e5 *

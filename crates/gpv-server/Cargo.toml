@@ -1,0 +1,28 @@
+[package]
+name = "gpv-server"
+description = "GP-V : service HTTP/JSON (AAPI03, AAPI04, DK01-DK06)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "gpv-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"] }
+gpv = { package = "gpv-ffi", path = "../gpv-ffi" }
+gpv-export = { path = "../gpv-export" }
+# Accept loop of our own (axum::serve sets no timer): header read timeout
+# and a connection cap (review 2026-12-10, SEC-S3). Already in the tree.
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["server", "server-graceful", "http1", "tokio", "service"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "time", "macros", "sync"] }
+
+[lints]
+workspace = true

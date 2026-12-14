@@ -1,0 +1,23 @@
+[Event "FEN equal to the standard start"]
+[Site "Test"]
+[Date "2026.12.03"]
+[Round "1"]
+[White "A"]
+[Black "B"]
+[Result "*"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]
+
+1. a4 h5 2. Ra3 Rh6 3. Nc3 Nc6 4. e4 d5 5. exd5 Qxd5 6. Nxd5 *
+
+[Event "Standard start, black to move"]
+[Site "Test"]
+[Date "2026.12.03"]
+[Round "2"]
+[White "A"]
+[Black "B"]
+[Result "*"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"]
+
+1... c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 *

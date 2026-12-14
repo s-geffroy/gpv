@@ -1,0 +1,22 @@
+[package]
+name = "gpv-export"
+description = "GP-V : export des parties et des coups en Parquet et Arrow (K29)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+arrow-array = "60.2.0"
+arrow-ipc = "60.2.0"
+arrow-schema = "60.2.0"
+cozy-chess = "=0.3.4"
+gpv-core = { path = "../gpv-core" }
+parquet = { version = "60.2.0", default-features = false, features = ["arrow", "zstd"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+bytes = "1.12.2"

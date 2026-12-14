@@ -1,0 +1,2 @@
+9a7dead7a508f28b11217bf1008c39549f844e48cbe34138b24f8b642576e10f  /work/work/s0/target-g0/release/gtp
+6156a2f80798e707bf03d3fbaed0352a53c70a6e89c6b0d1dc31ab3d493b5132  /work/work/s0/workspace/GP-V/verification/fixture.pgn

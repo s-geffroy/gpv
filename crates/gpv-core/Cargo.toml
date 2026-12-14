@@ -1,0 +1,33 @@
+[package]
+name = "gpv-core"
+description = "GP-V : coeur du SGBD natif pour les parties d'echecs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+cozy-chess = "=0.3.4"
+ed25519-dalek = "3"
+ruzstd = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+twox-hash = { version = "2.1", default-features = false, features = ["std", "xxhash3_64"] }
+unicode-normalization = "0.1"
+# Writing only (K28): the official Zstandard library compresses better
+# than `ruzstd`, which implements only its fastest level. Reading stays
+# with `ruzstd` (pure Rust): a base stays readable without it.
+zstd = { version = "0.13", default-features = false, optional = true }
+
+[features]
+default = ["zstd-c"]
+zstd-c = ["dep:zstd"]
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["fs", "std"] }
+
+[lints]
+workspace = true
+

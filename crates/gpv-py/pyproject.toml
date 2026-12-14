@@ -1,0 +1,27 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "gpv"
+description = "GP-V, the chess game database engine: native Python binding"
+readme = "README.md"
+keywords = ["chess", "pgn", "database", "query"]
+requires-python = ">=3.10"
+license = "MIT OR Apache-2.0"
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/s-geffroy/gpv"
+Changelog = "https://github.com/s-geffroy/gpv/blob/main/CHANGELOG.md"
+
+[tool.maturin]
+python-source = "python"
+module-name = "gpv._gpv"
+features = ["pyo3/extension-module"]

@@ -1,0 +1,32 @@
+[package]
+name = "gpv-ffi"
+description = "GP-V : ABI C stable de la bibliotheque (AAPI02)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "gpv"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+getrandom = "0.3"
+gpv-core = { path = "../gpv-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The workspace forbids unsafe code; a C ABI cannot avoid it. Every unsafe
+# block is documented, and the rest of the workspace rules are kept.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+arithmetic_side_effects = "warn"
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

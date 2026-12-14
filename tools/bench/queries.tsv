@@ -1,0 +1,29 @@
+# B03 workload (docs/BANCS-PROTOCOLE.md §5). class<TAB>id<TAB>kind<TAB>VQL
+# {P_FREQ}, {P_RARE}, {FEN_RARE}, {SEQ_RARE} come from params.json (tuning
+# sample 2013-01, never published: B01 forbids player names in results).
+# kind: frequent | rare | absent | mixed. Pages are bounded (limit 20).
+W02	d1	frequent	games where player = "{P_FREQ}" limit 20
+W02	d2	rare	games where player = "{P_RARE}" limit 20
+W02	d3	absent	games where player = "gpv-bench-absent-0001" limit 20
+W02	d4	frequent	games where event ~ "blitz" and date possible in 2013.03 limit 20
+W02	d5	frequent	count games where player = "{P_FREQ}"
+W03	p1	frequent	count games where position = fen "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+W03	p2	rare	count games where position = fen "{FEN_RARE} 0 1"
+W03	p3	absent	count games where position = fen "rnbqkbnr/pppppppp/8/8/8/PPPPPPPP/8/RNBQKBNR b KQkq - 0 1"
+W03	p4	frequent	games where position = fen "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3" limit 20
+W04	s1	frequent	count games where contains moves "Nf3 Nc6 Bb5 a6"
+W04	s2	rare	count games where contains moves "{SEQ_RARE}"
+W04	s3	absent	count games where contains moves "Qh5 Qh4 Qxf7 Qxf2 Qxe8 Qxe1"
+W04	s4	frequent	games where line "e4 c5 Nf3 d6" limit 20
+W05	m1	frequent	count games where elo.white >= 1600 and result = "1-0" and line "e4 e5"
+W05	m2	rare	count games where player = "{P_FREQ}" and contains moves "Nf3 Nc6 Bb5 a6" and date possible in 2013.05
+W05	m3	absent	count games where player = "{P_RARE}" and elo.white >= 2900
+W05	m4	mixed	games where elo.white >= 2000 and elo.black >= 2000 and reaches material "KRPkr" limit 20
+W06	o1	frequent	count games where classification eco = "C60"
+W06	o2	frequent	count moves where position = fen "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+W06	o3	rare	count games where classification ~ "Najdorf Variation, English Attack"
+W06	o4	frequent	moves where position = fen "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" continue 3 limit 20
+W07	t1	frequent	count games
+W07	t2	frequent	count games where result = "1-0" and elo.white >= 1800
+W07	t3	frequent	count games where plies > 80 and result = "1/2-1/2"
+W07	t4	mixed	count games where date certain in 2013.02..2013.04 and elo.black < 1400

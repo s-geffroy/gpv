@@ -1,0 +1,31 @@
+{
+  "name": "gpv-client",
+  "version": "0.1.0",
+  "description": "GP-V, the chess game database engine: HTTP client for Node and browsers",
+  "keywords": ["chess", "pgn", "database"],
+  "homepage": "https://github.com/s-geffroy/gpv",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/s-geffroy/gpv.git",
+    "directory": "clients/ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "LICENSE-MIT", "LICENSE-APACHE"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "node -e \"for (const f of ['LICENSE-MIT', 'LICENSE-APACHE']) require('fs').copyFileSync('../../' + f, f)\"",
+    "prepublishOnly": "npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

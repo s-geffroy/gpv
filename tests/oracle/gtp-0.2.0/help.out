@@ -1,0 +1,1 @@
+gtp import DB FILE.pgn [SOURCE] | import-partial DB FILE.pgn | serve DB [PORT] | gtpql DB QUERY.gtpql | query DB JSON | rejected DB | generations DB | verify DB [GENERATION] | lookup DB FEN | game DB ID | source DB ID | stats DB | dump-index DB

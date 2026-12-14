@@ -1,0 +1,70 @@
+# The checks of CONTRIBUTING.md: the engine on Linux and on a real Windows, then the HTTP,
+# Python and C acceptances in the development image.
+# No secret is used, nothing is published.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version comes from rust-toolchain.toml.
+      - run: rustup toolchain install --profile minimal --component clippy,rustfmt
+      - if: runner.os == 'Linux'
+        run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast
+      # Damaged and hostile files: more inputs than in the tests above, in
+      # bounded memory.
+      - if: runner.os == 'Linux'
+        run: |
+          cargo test --release --locked -p gpv-core --test fuzz_store --test fuzz_parsers --no-run
+          ulimit -v 8000000
+          GPV_FUZZ_ITERS=1500 cargo test --release --locked -p gpv-core --test fuzz_store
+          GPV_FUZZ_ITERS=20000 cargo test --release --locked -p gpv-core --test fuzz_parsers
+
+  acceptance:
+    name: HTTP, Python and C acceptances
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t gp-v-dev devenv
+      # One container for all: the steps share the build.
+      - run: >-
+          docker run -d --name dev --user root -e HOME=/root
+          -v "$PWD:/work" gp-v-dev sleep infinity
+      - run: docker exec dev cargo audit
+      - run: docker exec dev bash tests/http/run.sh
+      - run: docker exec dev bash tests/python/run.sh
+      - run: docker exec dev bash tests/abi/run.sh

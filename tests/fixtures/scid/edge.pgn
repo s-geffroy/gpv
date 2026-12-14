@@ -1,0 +1,61 @@
+[Event "Edge 1: variations"]
+[Site "Test"]
+[Date "2026.12.03"]
+[Round "1.2"]
+[White "Réti, Richard"]
+[Black "Nimzowitsch, Aron"]
+[Result "1-0"]
+[WhiteElo "2600"]
+[BlackElo "2550"]
+[ECO "A00"]
+[Annotator "GP-V"]
+[EventDate "2026.12.??"]
+[TimeControl "40/7200:3600"]
+[WhiteFideId "123456"]
+
+{Opening comment} 1. e4 {after e4} (1. d4 d5 (1... Nf6 2. c4 $1) 2. c4 {QGD} $14) 1... e5 $2 2. Nf3 (2. f4 exf4 (2... d5) 3. Nf3) 2... Nc6 3. Bb5 a6 {Morphy} 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d5 9. exd5 Nxd5 10. Nxe5 Nxe5 11. Rxe5 c6 12. d4 Bd6 13. Re1 Qh4 14. g3 Qh3 15. Qf3 1-0
+
+[Event "Edge 2: FEN, ep, promotions"]
+[Site "Test"]
+[Date "2026.??.??"]
+[Round "?"]
+[White "Alpha:Beta"]
+[Black "Gamma"]
+[Result "*"]
+[SetUp "1"]
+[FEN "r3k2r/1P4P1/8/3pP3/8/8/p6p/RN2K1NR w KQkq d6 0 20"]
+
+20. exd6 hxg1=N 21. bxa8=Q+ Kd7 22. gxh8=R axb1=B 23. Qb7+ Kxd6 24. Rxb1 Nf3+ 25. Kd1 Ke5 26. Qe7+ Kd5 27. R8h5+ Kc4 28. Qc5+ Kd3 29. Qc2+ Ke3 30. Re5+ Kf4 31. Qa2 *
+
+[Event "Edge 3: black to move, null move"]
+[Site "Test"]
+[Date "1850.??.??"]
+[Round "?"]
+[White "Ünal, Çağrı"]
+[Black "Ødegaard, Åse"]
+[Result "0-1"]
+[SetUp "1"]
+[FEN "4k3/8/8/8/8/8/4P3/R3K2R b KQ - 3 41"]
+
+41... Kd7 42. O-O Ke6 43. e4 Kd6 44. e5+ Kd5 45. e6 Kd6 46. e7 Kd7 47. e8=N Kxe8 48. -- Kd7 0-1
+
+[Event "Edge 4: empty game"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+
+*
+
+[Event "Edge 5: knights, queen diagonals, underpromotion by capture"]
+[Site "Test"]
+[Date "2000.01.01"]
+[Round "3"]
+[White "Q, Queen"]
+[Black "N, Knight"]
+[Result "1/2-1/2"]
+[PlyCount "16"]
+
+1. Nf3 Nc6 2. Nc3 Nf6 3. e4 e5 4. Qe2 Bc5 5. Qb5 Qe7 6. Qxc5 Qxc5 7. d4 Qa5 8. dxe5 Qxc3+ 1/2-1/2

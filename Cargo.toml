@@ -1,0 +1,20 @@
+[workspace]
+members = ["crates/gpv-core", "crates/gpv-cli", "crates/gpv-export", "crates/gpv-ffi", "crates/gpv-py", "crates/gpv-server"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/s-geffroy/gpv"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+arithmetic_side_effects = "warn"

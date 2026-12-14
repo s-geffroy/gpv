@@ -1,0 +1,2330 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GP-V HTTP API",
+    "version": "1.1.0",
+    "description": "HTTP/JSON API of GP-V, the chess game database engine. Contract: docs/HTTP.md. Every integer under a key listed in `int64_fields` of /v1/version is a decimal string (A04); `ply`, `checked`, `confirmed`, `lowest` and `highest` are JSON numbers. A query answers one page; follow `next`. A client that knows only the address starts with GET /.",
+    "license": {
+      "name": "MIT OR Apache-2.0"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://gpv:8787",
+      "description": "Compose network"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token of scope read, import or admin (admin > import > read)."
+      }
+    },
+    "schemas": {
+      "ExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "VQL `games` query; every active game if absent"
+          },
+          "table": {
+            "type": "string",
+            "enum": [
+              "games",
+              "moves"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "parquet",
+              "arrow"
+            ],
+            "default": "parquet"
+          }
+        }
+      },
+      "Int64": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "unsigned 64-bit integer as a decimal string (A04)"
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid",
+                  "syntax",
+                  "cursor",
+                  "unauthorized",
+                  "forbidden",
+                  "method_not_allowed",
+                  "read_only",
+                  "not_found",
+                  "locked",
+                  "stale",
+                  "conflict",
+                  "too_large",
+                  "budget",
+                  "overloaded",
+                  "shutting_down",
+                  "timeout",
+                  "disk_full",
+                  "integrity",
+                  "corrupt",
+                  "format_version",
+                  "overflow",
+                  "io",
+                  "internal"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "engine_status": {
+                "type": "integer",
+                "description": "GPV_* status of gpv.h, when the engine failed"
+              }
+            }
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": "string"
+          },
+          "library": {
+            "type": "string"
+          },
+          "abi": {
+            "type": "integer"
+          },
+          "format": {
+            "type": "integer"
+          },
+          "writer": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "operations offered: query, certificate, cancel, game, stats, export, import, curate, verify, backup, compact, collect, reindex, aggregate, language, content"
+          },
+          "int64_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "required": [
+              "query_bytes",
+              "import_bytes",
+              "export_bytes",
+              "query_timeout_s"
+            ],
+            "properties": {
+              "query_bytes": {
+                "type": "integer"
+              },
+              "import_bytes": {
+                "type": "integer"
+              },
+              "export_bytes": {
+                "type": "integer"
+              },
+              "query_timeout_s": {
+                "type": "integer"
+              }
+            }
+          },
+          "auth": {
+            "type": "object",
+            "required": [
+              "scheme",
+              "scopes_configured"
+            ],
+            "properties": {
+              "scheme": {
+                "const": "bearer"
+              },
+              "scopes_configured": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "read",
+                    "import",
+                    "admin"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "api",
+          "library",
+          "abi",
+          "format",
+          "writer",
+          "capabilities",
+          "int64_fields",
+          "limits",
+          "auth"
+        ]
+      },
+      "QueryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "VQL text (docs/VQL.md); exactly one of query and ir"
+          },
+          "ir": {
+            "type": "object",
+            "description": "GP-V-IR"
+          },
+          "after": {
+            "type": "string",
+            "description": "opaque cursor of the previous page"
+          },
+          "reference": {
+            "type": "boolean"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "certify": {
+            "type": "boolean",
+            "description": "answer again without index and compare (slow); the same as verify full"
+          },
+          "verify": {
+            "type": "string",
+            "enum": [
+              "none",
+              "sample",
+              "full"
+            ],
+            "description": "K22: sample (default) replays 32 versions on their record, none replays none, full answers again without index and compares"
+          },
+          "seed": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "unknown": {
+            "type": "boolean"
+          }
+        },
+        "examples": [
+          {
+            "query": "games where white ~ \"carlsen\" limit 10"
+          }
+        ]
+      },
+      "Row": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "ply": {
+            "type": "integer"
+          },
+          "san": {
+            "type": "string"
+          }
+        }
+      },
+      "Certificate": {
+        "type": "object",
+        "description": "docs/VQL.md §3.6 bis",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "candidates": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "excluded": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "excluded_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknown": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "unsigned 64-bit integer as a decimal string (A04)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unknown_how": {
+            "type": "string"
+          },
+          "unknown_versions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "description": "unsigned 64-bit integer as a decimal string (A04)"
+            }
+          },
+          "sample": {
+            "type": "object",
+            "properties": {
+              "checked": {
+                "type": "integer"
+              },
+              "confirmed": {
+                "type": "integer"
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9]+$",
+                "description": "unsigned 64-bit integer as a decimal string (A04)"
+              }
+            }
+          },
+          "not_searched": {
+            "type": "object"
+          },
+          "empty": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "certified": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "none",
+              "sample",
+              "full"
+            ],
+            "description": "the check applied (K22)"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "certainty": {
+            "type": "string",
+            "enum": [
+              "certain",
+              "uncertain",
+              "not_counted",
+              "partial"
+            ],
+            "description": "docs/VQL.md §3.6 bis: `certain` with no row means no game of the base matches"
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "description": "docs/VQL.md §3.6",
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "order": {},
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            }
+          },
+          "count": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "games": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "paths": {
+            "type": "array"
+          },
+          "groups": {
+            "type": "array",
+            "description": "count … by KEY (docs/VQL.md §3.6 ter): largest groups first",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "unsigned 64-bit integer as a decimal string (A04)"
+                },
+                "games": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$",
+                  "description": "unsigned 64-bit integer as a decimal string (A04)"
+                }
+              }
+            }
+          },
+          "groups_total": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "cursor of the next page; null at the end"
+          },
+          "completeness": {},
+          "certificate": {
+            "$ref": "#/components/schemas/Certificate"
+          },
+          "plan": {
+            "type": "object"
+          }
+        }
+      },
+      "CurateRequest": {
+        "type": "object",
+        "required": [
+          "expected",
+          "op",
+          "author"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "unsigned 64-bit integer as a decimal string (A04)"
+          },
+          "op": {
+            "type": "object",
+            "description": "one journal operation, e.g. {\"CreatePlayer\": {\"player\": 0}}"
+          },
+          "author": {
+            "type": "string",
+            "description": "operator identifier, not a name"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "required": [
+          "generation",
+          "versions",
+          "trajectories",
+          "observations",
+          "sources",
+          "segments",
+          "position_keys",
+          "position_occurrences",
+          "segment_bytes",
+          "source_bytes",
+          "table_bytes"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "trajectories": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "observations": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "segments": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "position_keys": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "position_occurrences": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "segment_bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "source_bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "table_bytes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "table",
+                "bytes"
+              ],
+              "properties": {
+                "table": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "$ref": "#/components/schemas/Int64"
+                }
+              }
+            }
+          }
+        },
+        "description": "Size and content of the base"
+      },
+      "AggregateReport": {
+        "type": "object",
+        "required": [
+          "bytes",
+          "extra",
+          "snapshot"
+        ],
+        "properties": {
+          "bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "extra": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "snapshot": {
+            "type": "object",
+            "required": [
+              "build",
+              "cells",
+              "purges",
+              "versions",
+              "watermark"
+            ],
+            "properties": {
+              "build": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "cells": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "purges": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "versions": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "watermark": {
+                "$ref": "#/components/schemas/Int64"
+              }
+            }
+          }
+        },
+        "description": "Pre-aggregated totals (S4)"
+      },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "operations",
+          "stats"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "operations": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/Stats"
+          },
+          "aggregate": {
+            "$ref": "#/components/schemas/AggregateReport"
+          },
+          "aggregate_error": {
+            "type": "string",
+            "description": "the import is durable; only the totals failed"
+          },
+          "housekeeping_error": {
+            "type": "string",
+            "description": "the import is durable; only the merge of head segments failed"
+          }
+        }
+      },
+      "CurateResult": {
+        "type": "object",
+        "required": [
+          "generation"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "player": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "event": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Int64"
+          }
+        },
+        "description": "New generation and the identifiers the operation created"
+      },
+      "VerifyResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "problems",
+          "leftovers"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "empty when the base verifies"
+          },
+          "leftovers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "files never read: left by an interruption, set aside, or older than the last purge"
+          }
+        }
+      },
+      "BackupResult": {
+        "type": "object",
+        "required": [
+          "format",
+          "version",
+          "created",
+          "database",
+          "generation",
+          "files",
+          "results"
+        ],
+        "properties": {
+          "format": {
+            "const": "gp-v-backup"
+          },
+          "version": {
+            "type": "string"
+          },
+          "created": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "database": {
+            "type": "string"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "bytes",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          "results": {
+            "type": "object",
+            "required": [
+              "digest",
+              "positions",
+              "stats"
+            ],
+            "properties": {
+              "digest": {
+                "type": "string"
+              },
+              "positions": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "stats": {
+                "$ref": "#/components/schemas/Stats"
+              }
+            }
+          }
+        },
+        "description": "Inventory of the backup (BACKUP.json)"
+      },
+      "CompactResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "inputs",
+          "output",
+          "input_bytes",
+          "output_bytes",
+          "segments_before",
+          "segments_after"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Int64"
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "input_bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "output_bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "segments_before": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "segments_after": {
+            "$ref": "#/components/schemas/Int64"
+          }
+        }
+      },
+      "CollectResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "keep",
+          "retained",
+          "files",
+          "bytes",
+          "by_dir",
+          "removed",
+          "first"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "keep": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "retained": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Int64"
+            }
+          },
+          "files": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "bytes": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "by_dir": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "files",
+                "bytes"
+              ],
+              "properties": {
+                "files": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "bytes": {
+                  "$ref": "#/components/schemas/Int64"
+                }
+              }
+            }
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "first": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10
+          }
+        }
+      },
+      "ReindexResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "seconds",
+          "reindex"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "reindex": {
+            "type": "object",
+            "required": [
+              "generations",
+              "versions",
+              "trajectories",
+              "variations"
+            ],
+            "properties": {
+              "generations": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "versions": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "trajectories": {
+                "$ref": "#/components/schemas/Int64"
+              },
+              "variations": {
+                "$ref": "#/components/schemas/Int64"
+              }
+            }
+          }
+        }
+      },
+      "AggregateResult": {
+        "type": "object",
+        "required": [
+          "generation",
+          "seconds",
+          "aggregate"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "aggregate": {
+            "$ref": "#/components/schemas/AggregateReport"
+          }
+        }
+      },
+      "Index": {
+        "type": "object",
+        "required": [
+          "service",
+          "description",
+          "api",
+          "library",
+          "writer",
+          "auth",
+          "start_here",
+          "operations",
+          "contract"
+        ],
+        "properties": {
+          "service": {
+            "const": "GP-V"
+          },
+          "description": {
+            "type": "string"
+          },
+          "api": {
+            "type": "string"
+          },
+          "library": {
+            "type": "string"
+          },
+          "writer": {
+            "type": "boolean"
+          },
+          "auth": {
+            "type": "object",
+            "required": [
+              "scheme",
+              "header",
+              "scopes"
+            ],
+            "properties": {
+              "scheme": {
+                "const": "bearer"
+              },
+              "header": {
+                "type": "string"
+              },
+              "scopes": {
+                "type": "string"
+              }
+            }
+          },
+          "start_here": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "method",
+                "path",
+                "why"
+              ],
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "method",
+                "path",
+                "id",
+                "does",
+                "scope"
+              ],
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "does": {
+                  "type": "string"
+                },
+                "scope": {
+                  "enum": [
+                    "read",
+                    "import",
+                    "admin",
+                    null
+                  ]
+                }
+              }
+            }
+          },
+          "contract": {
+            "type": "string"
+          }
+        }
+      },
+      "Language": {
+        "type": "object",
+        "required": [
+          "language",
+          "name",
+          "language_version",
+          "ir_version",
+          "ir_versions_read",
+          "rules",
+          "asks",
+          "conditions",
+          "examples",
+          "limits",
+          "libraries",
+          "grammar"
+        ],
+        "properties": {
+          "language": {
+            "const": "VQL"
+          },
+          "name": {
+            "type": "string"
+          },
+          "language_version": {
+            "type": "string"
+          },
+          "ir_version": {
+            "type": "string"
+          },
+          "ir_versions_read": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "word",
+                "gives",
+                "example"
+              ],
+              "properties": {
+                "word": {
+                  "type": "string"
+                },
+                "gives": {
+                  "type": "string"
+                },
+                "example": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "word",
+                "syntax",
+                "meaning",
+                "example"
+              ],
+              "properties": {
+                "word": {
+                  "type": "string"
+                },
+                "syntax": {
+                  "type": "string"
+                },
+                "meaning": {
+                  "type": "string"
+                },
+                "example": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "query"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "limits": {
+            "type": "object",
+            "required": [
+              "text_bytes",
+              "nesting",
+              "page_default",
+              "page_max"
+            ],
+            "properties": {
+              "text_bytes": {
+                "type": "integer"
+              },
+              "nesting": {
+                "type": "integer"
+              },
+              "page_default": {
+                "type": "integer"
+              },
+              "page_max": {
+                "type": "integer"
+              }
+            }
+          },
+          "libraries": {
+            "type": "object",
+            "required": [
+              "openings",
+              "structures_version",
+              "structures"
+            ],
+            "properties": {
+              "openings": {
+                "type": "string"
+              },
+              "structures_version": {
+                "type": "string"
+              },
+              "structures": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "aliases",
+                    "definition"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "aliases": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "definition": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "grammar": {
+            "type": "string"
+          }
+        }
+      },
+      "Content": {
+        "type": "object",
+        "required": [
+          "generation",
+          "games",
+          "sources",
+          "first_date",
+          "last_date",
+          "results",
+          "elo",
+          "plies",
+          "fields"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "games": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "first_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "first day of the earliest date, YYYY.MM.DD"
+          },
+          "last_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "result",
+                "games"
+              ],
+              "properties": {
+                "result": {
+                  "enum": [
+                    "1-0",
+                    "0-1",
+                    "1/2-1/2",
+                    "*",
+                    "?"
+                  ]
+                },
+                "games": {
+                  "$ref": "#/components/schemas/Int64"
+                }
+              }
+            }
+          },
+          "elo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lowest",
+                  "highest"
+                ],
+                "properties": {
+                  "lowest": {
+                    "type": "integer"
+                  },
+                  "highest": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "plies": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "lowest",
+                  "highest"
+                ],
+                "properties": {
+                  "lowest": {
+                    "type": "integer"
+                  },
+                  "highest": {
+                    "type": "integer"
+                  }
+                }
+              }
+            ]
+          },
+          "fields": {
+            "description": "games that give each data of a condition; null if the base has no index of missing data",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "field",
+                    "games"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "games": {
+                      "$ref": "#/components/schemas/Int64"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "E400": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E401": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E403": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E404": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E409": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E413": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E405": {
+        "description": "method not allowed on this route; the `Allow` header lists the methods",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E422": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E500": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E503": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E504": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E507": {
+        "description": "error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Where to start: operations, the token each needs, links (no authentication)",
+        "operationId": "index",
+        "responses": {
+          "200": {
+            "description": "index",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Index"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Liveness (no authentication, modifies nothing)",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          }
+        }
+      }
+    },
+    "/v1/ready": {
+      "get": {
+        "summary": "Readiness: base open and readable",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ready"
+                  ],
+                  "properties": {
+                    "ready": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/v1/version": {
+      "get": {
+        "summary": "Versions, capabilities, int64 fields, limits",
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "description": "version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          }
+        }
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "summary": "This document",
+        "operationId": "openapi",
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "openapi",
+                    "info",
+                    "paths"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          }
+        }
+      }
+    },
+    "/v1/language": {
+      "get": {
+        "summary": "The query language: rules, conditions, examples, grammar (no authentication)",
+        "operationId": "language",
+        "responses": {
+          "200": {
+            "description": "language",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Language"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          }
+        }
+      }
+    },
+    "/v1/content": {
+      "get": {
+        "summary": "What the base holds: games, dates, results, and the data its games give",
+        "operationId": "content",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Content"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "504": {
+            "$ref": "#/components/responses/E504"
+          }
+        }
+      }
+    },
+    "/v1/stats": {
+      "get": {
+        "summary": "Statistics of the base",
+        "operationId": "stats",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/v1/query": {
+      "post": {
+        "summary": "Run a VQL query; one page",
+        "operationId": "query",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "504": {
+            "$ref": "#/components/responses/E504"
+          }
+        }
+      }
+    },
+    "/v1/export": {
+      "post": {
+        "summary": "Games or moves of a `games` query, as Parquet or an Arrow IPC stream (K29)",
+        "description": "Built in memory, one export at a time (otherwise 503 `overloaded`), stopped at the query timeout (504) and once it passes `GPV_MAX_EXPORT_BYTES` (422 `too_large`, nothing returned); large exports belong to the command line (`gpv base export-parquet`) or Python (`to_arrow`, `export_parquet`). Each file carries, in its metadata, the base, the generation, the query and the notice that what is computed from it outside GP-V carries no certificate.",
+        "operationId": "export",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parquet file or Arrow IPC stream",
+            "content": {
+              "application/vnd.apache.parquet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.apache.arrow.stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "504": {
+            "$ref": "#/components/responses/E504"
+          }
+        }
+      }
+    },
+    "/v1/versions/{id}/pgn": {
+      "get": {
+        "summary": "Bytes of a stored version, as acquired",
+        "operationId": "game",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$",
+              "description": "unsigned 64-bit integer as a decimal string (A04)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PGN",
+            "content": {
+              "application/x-chess-pgn": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/v1/import": {
+      "post": {
+        "summary": "Import a PGN source (plain or zstd), then publish",
+        "operationId": "import",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partial",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "keep_prefix",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-chess-pgn": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/zstd": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "import report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/curate": {
+      "post": {
+        "summary": "Apply one curation operation (scope admin)",
+        "operationId": "curate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "identifiers created and new generation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurateResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/admin/verify": {
+      "post": {
+        "summary": "Full verification (scope admin)",
+        "operationId": "verify",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "problems found are data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/v1/admin/backup": {
+      "post": {
+        "summary": "Online backup into the server's backup directory (scope admin)",
+        "operationId": "backup",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "inventory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/admin/compact": {
+      "post": {
+        "summary": "Full compaction into one segment (scope admin); reads wait while it runs",
+        "operationId": "compact",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "compaction entry: generation, inputs, output, bytes, segments before and after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompactResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/admin/collect": {
+      "post": {
+        "summary": "Collect files no retained generation references (scope admin); report only unless confirm",
+        "operationId": "collect",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "keep": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "generations retained, the current one included (default 2)"
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "remove the files; otherwise only report them"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "retained generations, files and bytes, removed or not (integers as decimal strings)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/admin/reindex": {
+      "post": {
+        "summary": "Build the indexes the base lacks (scope admin); reads wait while it runs",
+        "operationId": "reindex",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "reindex report: versions, trajectories, variations, generations (decimal strings), seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    },
+    "/v1/admin/aggregate": {
+      "post": {
+        "summary": "Build the pre-aggregated totals of the counts (scope admin); reads wait while it runs",
+        "operationId": "aggregate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "build report: snapshot (build, watermark, purges, versions, cells), extra, bytes (decimal strings), generation, seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregateResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "507": {
+            "$ref": "#/components/responses/E507"
+          }
+        }
+      }
+    }
+  }
+}

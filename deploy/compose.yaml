@@ -1,0 +1,76 @@
+# Exemple de déploiement du serveur GP-V (docs/EXPLOITATION.md).
+# À copier hors de ce dépôt, puis à adapter : le nom d'hôte, les limites et le port.
+#
+#   mkdir -p secrets && chmod 0700 secrets && for s in read import admin; do
+#     openssl rand -hex 32 > secrets/api_${s}_token; done
+#   chmod 0444 secrets/*        # le serveur tourne en uid 10001
+#   docker compose up -d
+#
+# L'image n'est pas encore publiée : on la construit depuis le dépôt, avec
+#   docker build -f server/Dockerfile -t gp-v-server:0.1.0 .
+name: gpv
+
+services:
+  gpv:
+    image: gp-v-server:0.1.0
+    restart: unless-stopped
+    environment:
+      # La base vit dans un sous-répertoire du volume : une restauration
+      # s'écrit de la même façon dans un volume neuf (docs/EXPLOITATION.md).
+      GPV_BASE: /base/data
+      # "1" crée une base vide au premier démarrage. Passez-le à "0" une
+      # fois la base créée : un volume mal nommé fera alors échouer le
+      # démarrage au lieu de servir une base vide.
+      GPV_CREATE: "1"
+      GPV_BACKUP_DIR: /backups
+      # Noms par lesquels les clients joignent le serveur (en-tête Host).
+      # Ajoutez celui de votre proxy, par exemple gpv.example.org.
+      GPV_ALLOWED_HOSTS: localhost,127.0.0.1
+      GPV_QUERY_TIMEOUT_S: "120"
+      GPV_SHUTDOWN_TIMEOUT_S: "20"
+    volumes:
+      - base:/base
+      - backups:/backups
+    secrets:
+      - api_read_token
+      - api_import_token
+      - api_admin_token
+    # Le serveur parle HTTP sans TLS : il n'est publié que sur la machine,
+    # et le TLS est assuré par un proxy inverse (Caddy, nginx, Traefik).
+    ports:
+      - "127.0.0.1:8787:8787"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    # Un segment de base ouvert occupe un fichier : la limite de 1 024 ne
+    # suffit pas pour une grande base.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+          pids: 256
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/gpv-server", "--probe"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Plus long que GPV_SHUTDOWN_TIMEOUT_S, pour que l'arrêt contrôlé passe avant SIGKILL.
+    stop_grace_period: 30s
+
+volumes:
+  base:
+  backups:
+
+secrets:
+  api_read_token:
+    file: ./secrets/api_read_token
+  api_import_token:
+    file: ./secrets/api_import_token
+  api_admin_token:
+    file: ./secrets/api_admin_token

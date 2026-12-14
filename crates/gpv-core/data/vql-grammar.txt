@@ -1,0 +1,51 @@
+query   := ["explain"] ["count"] ("games" | "game" | "occurrences" | "moves")
+           ["in" ("game" | "variations" | "all")]
+           ["where" expr] ["continue" ["up" "to"] INT]
+           [["group"] "by" ("result" | "year" | "month" | "event" | "white" | "black" | "move")]
+           ["order" "by" ("id" | "date" | "elo") ["asc" | "desc"]] ["limit" INT]
+           ["verify" ("none" | "sample" | "full")]
+         | ["explain"] ["count"] "paths" "from" "fen" STR "to" "fen" STR
+           "within" INT ["where" expr] ["limit" INT]
+expr    := and ("or" and)*
+and     := unary ("and" unary)*
+unary   := "not" unary | "(" expr ")" | FIELD "is" ["not"] "unknown" | pred
+pred    := ("white" | "black" | "player") TEXTOP STR
+         | ("white" | "black" | "player") "id" INT ["with" "links"]
+         | "result" ("=" | "!=") ("\"1-0\"" | "\"0-1\"" | "\"1/2-1/2\"" | "\"*\"" | "1-0" | "0-1" | "draw")
+         | "date" ("certain" | "possible") ("in" (DATE [".." [DATE]] | ".." DATE)
+                                          | ("since" | "from" | "until" | "after" | "before") DATE)
+         | "tag" STR TEXTOP STR
+         | ("event" | "site" | "eco" | "opening" | "round") TEXTOP STR
+         | "elo" "." ("white" | "black") CMP INT
+         | "plies" CMP INT
+         | "position" "=" ["fen"] STR
+         | "line" STR
+         | "contains" "moves" STR ("then" STR)*
+         | "move" STR
+         | "repetition" ">=" INT
+         | "source" TEXTOP STR | "source" "id" INT
+         | "shares" "moves" | "linked"
+         | "reaches" "line" STR
+         | "reaches" "pawns" ("fen" STR | "{" "white" SQUARE* ";" "black" SQUARE* [";"] "}")
+         | "reaches" "opening" TEXTOP STR
+         | "classification" TEXTOP STR
+         | "classification" "eco" (TEXTOP STR | "in" STR ".." STR)
+         | ["reaches"] "structure" STR ["for" ("white" | "black")]
+         | ["reaches"] "material" STR
+         | ["reaches"] "pattern" "{" item (";" item)* [";"] "}"
+item    := COLOR PIECE "on" squares
+         | "no" COLOR PIECE "on" squares
+         | "empty" squares
+         | "count" COLOR PIECE CMP INT
+         | "to" "move" COLOR
+         | "castling" ("=" | "has" | "lacks") STR
+         | "ep" ("on" SQUARE | "none")
+squares := SQUARE | "{" SQUARE ("," SQUARE)* "}" | "file" ("a" | "b" | "c" | "d" | "e" | "f" | "g" | "h")
+COLOR   := "white" | "black"
+PIECE   := "K" | "Q" | "R" | "B" | "N" | "P"
+FIELD   := "white" | "black" | "date" | "result" | "elo.white" | "elo.black"
+CMP     := "<" | "<=" | "=" | "!=" | ">=" | ">"
+TEXTOP  := "=" (exact) | "~" (contains; ignores case and accents) | "!=" (not "=")
+DATE    := YYYY | YYYY.MM | YYYY.MM.DD   ("-" accepted instead of ".")
+STR     := text between straight double quotes; escapes \" and \\ only
+--      starts a comment, to the end of the line; keywords ignore case

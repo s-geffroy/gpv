@@ -1,0 +1,4 @@
+# Zig, used by maturin (--zig) to link the Python wheel against an older
+# glibc (manylinux_2_28): review 2026-12-10, DEVOPS-2. Pinned by hash.
+ziglang==0.15.2 \
+    --hash=sha256:806316453d1ede7174ed3fefb8e5348154629089c3bb5fe812dfd0e172fac130

@@ -1,0 +1,17 @@
+.env
+# Jetons : jamais dans le depot (deploy/ et ses copies en creent).
+secrets/
+*_token
+*.pyc
+__pycache__/
+.venv/
+*.log
+
+work/
+/target/
+tools/oracle/node_modules/
+clients/ts/node_modules/
+clients/ts/dist/
+# Copied in by `npm pack` (prepack), from the repository root.
+clients/ts/LICENSE-MIT
+clients/ts/LICENSE-APACHE

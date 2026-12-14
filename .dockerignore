@@ -1,0 +1,11 @@
+# Contexte du service gpv (server/Dockerfile) : seulement le code Rust.
+*
+!Cargo.toml
+!Cargo.lock
+!crates/
+# Licence texts, shipped in the image (/usr/share/doc/gpv).
+!LICENSE-MIT
+!LICENSE-APACHE
+!THIRD-PARTY-LICENSES.txt
+crates/*/target
+crates/gpv-py/python/**/__pycache__
