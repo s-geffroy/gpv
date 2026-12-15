@@ -11,7 +11,7 @@ Sur la page **Releases** du dépôt, prenez la dernière version bêta :
 | Fichier | Contenu |
 |---|---|
 | `gpv-VERSION-linux-x86_64.tar.gz` | la commande `gpv` et le serveur `gpv-server`, sans dépendance (toute distribution x86-64), la bibliothèque C |
-| `gpv-VERSION-windows-x86_64.zip` | la commande `gpv.exe` et la bibliothèque C pour Windows x64 ; le serveur HTTP est pour Linux seulement |
+| `gpv-VERSION-windows-x86_64.zip` | les mêmes pour Windows x64 |
 | `gpv-*.whl` | le module Python (CPython 3.10 ou plus récent ; Linux et Windows) |
 | `gpv-VERSION-demo-lichess-2013-01.tar.gz` | une base prête à interroger : les parties Lichess de janvier 2013 (licence CC0) |
 | `SHA256SUMS` | les empreintes |
@@ -93,7 +93,7 @@ with gpv.open("demo") as db:
     print(db.language()["examples"][:3])
 ```
 
-## 5. Le serveur HTTP (facultatif, Linux)
+## 5. Le serveur HTTP (facultatif)
 
 ```bash
 mkdir -p jetons && head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > jetons/api_read_token
@@ -108,7 +108,7 @@ curl -s -H "Authorization: Bearer $(cat jetons/api_read_token)" \
      -d '{"query": "count games where result = \"1-0\""}' http://127.0.0.1:8787/v1/query
 ```
 
-Le contrat complet est servi sur `/v1/openapi.json` (`docs/HTTP.md`).
+Le contrat complet est servi sur `/v1/openapi.json` (`docs/HTTP.md`). Sous Windows, `gpv-server.exe` se lance de la même façon, avec les variables posées par `$env:NOM = "…"` ; il s'arrête par Ctrl+C ou en fermant sa fenêtre. Il est construit et vérifié par nos tests automatiques, mais pas encore essayé par un utilisateur.
 
 ## 6. Signaler
 

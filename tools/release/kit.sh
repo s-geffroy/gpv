@@ -19,8 +19,7 @@ rustup target add x86_64-unknown-linux-musl x86_64-pc-windows-gnu >/dev/null
 cargo build --release --locked -p gpv-cli -p gpv-server --target x86_64-unknown-linux-musl
 cargo build --release --locked -p gpv-ffi
 # Windows: cross-built with mingw-w64, as in tests/abi/run.sh.
-# The HTTP server is Unix only (signals): not in the Windows kit.
-cargo build --release --locked -p gpv-cli -p gpv-ffi --target x86_64-pc-windows-gnu
+cargo build --release --locked -p gpv-cli -p gpv-server -p gpv-ffi --target x86_64-pc-windows-gnu
 # Python wheels: manylinux_2_28 (Zig) and win_amd64.
 maturin build -q --release -m crates/gpv-py/Cargo.toml --zig --compatibility manylinux_2_28 -o "$OUT/upload"
 maturin build -q --release -m crates/gpv-py/Cargo.toml --target x86_64-pc-windows-gnu -o "$OUT/upload"
@@ -34,7 +33,7 @@ cp "$lin/gpv" "$lin/gpv-server" "$T/release/libgpv.so" "$T/release/libgpv.a" cra
 tar czf "$OUT/upload/gpv-$V-linux-x86_64.tar.gz" -C "$OUT" "gpv-$V-linux-x86_64"
 
 d=$OUT/gpv-$V-windows-x86_64; mkdir -p "$d"
-cp "$win/gpv.exe" "$win/gpv.dll" "$win/libgpv.dll.a" "$win/libgpv.a" crates/gpv-ffi/include/gpv.h "${docs[@]}" "$d/"
+cp "$win/gpv.exe" "$win/gpv-server.exe" "$win/gpv.dll" "$win/libgpv.dll.a" "$win/libgpv.a" crates/gpv-ffi/include/gpv.h "${docs[@]}" "$d/"
 (cd "$OUT" && python3 -m zipfile -c "upload/gpv-$V-windows-x86_64.zip" "gpv-$V-windows-x86_64")
 
 # Demonstration base: one month of Lichess (CC0), fully optimised and checked.
@@ -65,7 +64,7 @@ Version bêta pour les testeurs : mode d'emploi dans [docs/BETA.md](https://gith
 | Fichier | Contenu |
 |---|---|
 | \`gpv-$V-linux-x86_64.tar.gz\` | commande \`gpv\`, serveur \`gpv-server\` (statiques, toute distribution x86-64), bibliothèque C |
-| \`gpv-$V-windows-x86_64.zip\` | commande \`gpv.exe\` et bibliothèque C pour Windows x64 (le serveur HTTP est pour Linux seulement) |
+| \`gpv-$V-windows-x86_64.zip\` | les mêmes pour Windows x64 |
 | \`gpv-*.whl\` | module Python (CPython 3.10 ou plus récent) |
 | \`gpv-$V-demo-lichess-2013-01.tar.gz\` | base prête à interroger : parties Lichess de janvier 2013 (CC0) |
 | \`SHA256SUMS\` | empreintes des fichiers |

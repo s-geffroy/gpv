@@ -1352,12 +1352,30 @@ fn selftest(cfg: &Config, host: &str) -> i32 {
 }
 
 async fn shutdown_signal(st: Shared) {
+    // SIGTERM (docker stop) on Unix; on Windows, the console being closed
+    // or the session ending. Ctrl+C everywhere, below.
+    #[cfg(unix)]
     let term = async {
         match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
             Ok(mut s) => {
                 s.recv().await;
             }
             Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(windows)]
+    let term = async {
+        match (
+            tokio::signal::windows::ctrl_close(),
+            tokio::signal::windows::ctrl_shutdown(),
+        ) {
+            (Ok(mut close), Ok(mut shutdown)) => {
+                tokio::select! {
+                    _ = close.recv() => {}
+                    _ = shutdown.recv() => {}
+                }
+            }
+            _ => std::future::pending::<()>().await,
         }
     };
     tokio::select! {

@@ -38,6 +38,7 @@ Sur 1 259 487 parties Lichess de 2013 : 2,38 Go sur disque, sources comprises ; 
 - **Construction automatique** (`.github/workflows/release.yml`, `tools/release/kit.sh`) : une étiquette `v…` construit la commande et le serveur pour Linux (statiques), la commande et la bibliothèque C pour Windows, le module Python pour les deux, et une base de démonstration (Lichess, janvier 2013, CC0 : 121 332 parties, 211 Mo). Le tout va dans une version GitHub **en brouillon**, publiée à la main.
 - **Formulaires de ticket** : résultat faux, requête lente, autre défaut.
 - `gpv --version`.
+- **Le serveur HTTP se construit sous Windows** : il s'arrête sur Ctrl+C, la fermeture de sa fenêtre ou la fin de session (il ne connaissait que le signal d'arrêt de Linux).
 
 ### Revue du 10 décembre 2026 (avant publication)
 
