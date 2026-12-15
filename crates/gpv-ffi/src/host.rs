@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard, RwLockWriteGuard,
 
 use gpv_core::catalog::{ImportPolicy, SourceMeta, VersionId};
 use gpv_core::curation::{Actor, CurationOp};
+use gpv_core::explorer::{ExploreError, ExploreOptions};
 use gpv_core::store::package::PackOptions;
 use gpv_core::store::{Base, StoreError, StorePolicy};
 use gpv_core::vql::exec::{Budget, Options};
@@ -653,6 +654,25 @@ impl Handle {
         Ok(f(&base))
     }
 
+    /// The opening explorer of a position (EXP01, `docs/EXPLORER.md`):
+    /// moves played from it with their statistics and the position after
+    /// each, and reference games. `options`: JSON of `ExploreOptions`.
+    ///
+    /// # Errors
+    /// Invalid FEN or options, corruption.
+    pub fn explore(&self, fen: &str, options: Option<&str>) -> Result<Value, Fail> {
+        let options: ExploreOptions = match options {
+            Some(o) => serde_json::from_str(o)?,
+            None => ExploreOptions::default(),
+        };
+        let base = self.read()?;
+        let e = base.explore(fen, &options).map_err(|e| match e {
+            ExploreError::Invalid(m) => Fail::new(code::INVALID, m),
+            ExploreError::Store(s) => Fail::from(s),
+        })?;
+        Ok(serde_json::to_value(e)?)
+    }
+
     /// Bytes of a stored version, as acquired.
     ///
     /// # Errors
@@ -732,13 +752,17 @@ impl Handle {
 /// the clients convert them back. Every other integer of a result is in
 /// [`SMALL_INT_KEYS`]; a test checks that no third kind appears.
 pub const INT64_KEYS: &[&str] = &[
+    "black_wins",
     "build",
     "bytes",
     "candidates",
     "cells",
     "count",
     "created",
+    "delta",
     "domain",
+    "draws",
+    "ended",
     "estimate",
     "event",
     "examined",
@@ -756,12 +780,14 @@ pub const INT64_KEYS: &[&str] = &[
     "keep",
     "link",
     "matched",
+    "next_offset",
     "not_published_records",
     "observations",
     "occurrences",
     "operations",
     "output",
     "output_bytes",
+    "performance_games",
     "player",
     "position_keys",
     "position_occurrences",
@@ -777,19 +803,33 @@ pub const INT64_KEYS: &[&str] = &[
     "segments",
     "segments_after",
     "segments_before",
+    "setup",
     "source_bytes",
     "sources",
     "trajectories",
     "unknown",
+    "unknown_dates",
     "unknown_versions",
     "variations",
     "version",
     "versions",
     "watermark",
+    "white_wins",
 ];
 
 /// Keys whose integers are small and bounded: sent as JSON numbers.
-pub const SMALL_INT_KEYS: &[&str] = &["ply", "checked", "confirmed", "lowest", "highest"];
+pub const SMALL_INT_KEYS: &[&str] = &[
+    "ply",
+    "checked",
+    "confirmed",
+    "lowest",
+    "highest",
+    // Explorer: ratings, their means and the performance.
+    "mean",
+    "white_elo",
+    "black_elo",
+    "performance",
+];
 
 /// Integers under [`INT64_KEYS`] (directly or inside arrays) become
 /// decimal strings.

@@ -39,6 +39,13 @@ Sur 1 259 487 parties Lichess de 2013 : 2,38 Go sur disque, sources comprises ; 
 - `gpv base unpack` échouait sous Windows (accès refusé) : `CURRENT` restait ouvert pendant le renommage du dossier.
 - Test de purge : il lisait le fichier `LOCK`, verrouillé par l'écrivain ouvert, ce que Windows refuse.
 
+### Explorateur et interface des joueurs (API 1.2.0)
+
+- **`POST /v1/explore`** : l'explorateur d'une position par HTTP, avec pour chaque coup la position qui suit (`fen_after`, aussi dans `gpv explore`).
+- **Page `/ui`** : échiquier, coups joués et leurs résultats, parties de référence ; un clic sur un coup avance. Intégrée au serveur, rien n'est chargé d'ailleurs.
+- **`gpv-server --local BASE`** : lecture seule sans jeton, sur la machine elle-même uniquement ; écriture et administration refusées.
+- Recette : la page est ouverte dans Chromium, qui doit remplir le tableau des coups.
+
 ### Kit des testeurs
 
 - **`docs/BETA.md`** : télécharger, dix requêtes, ses propres parties, Python, serveur local, signaler.

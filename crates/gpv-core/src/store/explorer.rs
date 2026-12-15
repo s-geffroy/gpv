@@ -123,6 +123,10 @@ pub struct MoveStats {
     pub performance: Option<i32>,
     /// Games used for the performance.
     pub performance_games: u64,
+    /// The position after the move: FEN fields (placement, side,
+    /// castling, en passant), to explore it in turn.
+    #[serde(default)]
+    pub fen_after: Option<String>,
 }
 
 /// A reference game.
@@ -536,6 +540,7 @@ impl Agg {
                         .saturating_add(dp(a.perf_points2, a.perf_n))
                 }),
                 performance_games: a.perf_n,
+                fen_after: None,
             })
             .collect();
         moves.sort_by(|a, b| b.games.cmp(&a.games).then_with(|| a.san.cmp(&b.san)));
@@ -915,7 +920,7 @@ impl Base {
             ended: agg.ended,
             setup: agg.setup,
             setup_included: options.include_setup,
-            moves: agg.stats(),
+            moves: with_fen_after(fen, agg.stats()),
             top_games,
             next_offset: (shown < total || !top.complete).then_some(shown),
             source: source.to_string(),
@@ -1052,6 +1057,24 @@ impl Base {
             bytes,
         })
     }
+}
+
+/// Fills `fen_after` for every move played from `fen`. A move that does not
+/// resolve on the board (it cannot happen for moves read from the base)
+/// keeps `None`.
+fn with_fen_after(fen: &str, mut moves: Vec<MoveStats>) -> Vec<MoveStats> {
+    let Ok(imported) = crate::fen::import_classical(fen) else {
+        return moves;
+    };
+    for m in &mut moves {
+        if let Ok(r) = crate::san::resolve(&imported.board, &m.san, crate::san::SanProfile::Strict)
+        {
+            let mut next = imported.board.clone();
+            next.play_unchecked(r.mv);
+            m.fen_after = Some(PositionKey::new(&next, RuleFamily::Classical).fen_fields());
+        }
+    }
+    moves
 }
 
 #[cfg(test)]

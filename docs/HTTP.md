@@ -1,6 +1,6 @@
 # GP-V — service HTTP, OpenAPI et clients (S3.9)
 
-5 décembre 2026, tranche S3.9. Exigences : AAPI03–AAPI07, SDK01–SDK10, SDK13, SDK14, DK01–DK06, FIN15–FIN18. Version du contrat : **API 1.1.0**, indépendante de la version du logiciel (AAPI07).
+5 décembre 2026, tranche S3.9. Exigences : AAPI03–AAPI07, SDK01–SDK10, SDK13, SDK14, DK01–DK06, FIN15–FIN18. Version du contrat : **API 1.2.0**, indépendante de la version du logiciel (AAPI07).
 
 ## 1. Ce qui est livré
 
@@ -56,6 +56,12 @@ Décision de l'utilisateur du 14 décembre 2026 : un programme, ou un agent, qui
 - `content` est exact, pour les parties que voient les requêtes. Il est calculé à la première demande après chaque publication (1,2 s pour 1,26 million de parties), puis gardé en mémoire. Les étiquettes non indexées n'y figurent pas.
 - Une base d'avant l'index des fiches répond 400 et dit de la réindexer.
 - **Mêmes informations ailleurs** : `db.content()` et `db.language()` en Python (local et HTTP) et en TypeScript ; `gpv language` et `gpv base content DIR` en ligne de commande. Dans la bibliothèque C : `gpv_content` et `gpv_language` (ABI 0.2).
+
+## 2 ter. Explorateur et interface des joueurs (API 1.2.0)
+
+- **`POST /v1/explore`** (portée `read`) : l'explorateur d'une position (`docs/EXPLORER.md`). Corps : `{"fen": "…"}`, quatre champs FEN suffisent ; facultatifs : `move` (parties de référence de ce seul coup, en SAN), `limit` (20 par défaut, 500 au plus) et `offset`. Pour chaque coup joué depuis la position : parties, résultats, Elo moyens, dates, score, performance, et **`fen_after`**, la position après le coup, à explorer à son tour.
+- **`GET /ui`** : une page pour les joueurs, sans jeton ni donnée propre. Elle affiche un échiquier, les coups joués depuis la position avec leurs résultats, et les parties de référence ; un clic sur un coup avance. Ses trois fichiers sont intégrés au binaire, et une politique de sécurité du contenu stricte (`default-src 'none'`) lui interdit tout chargement venu d'ailleurs. Sur un serveur ordinaire, elle demande un jeton de lecture, qu'elle garde dans l'onglet seulement.
+- **Mode local** : `gpv-server --local BASE [--port N]` (8787 par défaut) ouvre la base en lecture seule et n'écoute que sur `127.0.0.1`. Seules les lectures y sont permises, **sans jeton** : aucun jeton n'est lu, donc import, curation et administration répondent 401. Les en-têtes `Host` et `Origin` restent contrôlés (`127.0.0.1` et `localhost`, sur ce port). C'est la manière de donner l'interface à un joueur sur son propre ordinateur : `http://127.0.0.1:8787/ui`.
 
 ## 3. Règles du contrat
 

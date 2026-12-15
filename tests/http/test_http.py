@@ -54,7 +54,8 @@ def call(method, path, body=None, token="read", headers=None, url=URL, ctype="ap
 
 # Routes whose results come from the base: identifiers and counters must
 # be decimal strings (A04); only small bounded ones stay numbers.
-DATA_ROUTES = ("/v1/stats", "/v1/content", "/v1/query", "/v1/import", "/v1/curate", "/v1/admin/")
+DATA_ROUTES = ("/v1/stats", "/v1/content", "/v1/query", "/v1/explore", "/v1/import", "/v1/curate",
+               "/v1/admin/")
 
 
 def int_keys(v, key=None):
@@ -125,7 +126,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(call("GET", "/v1/ready", token=None)[0], 200)
         s, v, _ = call("GET", "/v1/version", token=None)
         self.assertEqual(s, 200)
-        self.assertEqual(v["api"], "1.1.0")
+        self.assertEqual(v["api"], "1.2.0")
         self.assertIn("generation", v["int64_fields"])
         self.assertEqual(sorted(v["auth"]["scopes_configured"]), ["admin", "import", "read"])
         s, o, _ = call("GET", "/v1/openapi.json", token=None)
@@ -185,6 +186,37 @@ class Contract(unittest.TestCase):
         self.assertEqual((s, p["certificate"]["verification"]), (200, "none"))
         s, p, _ = call("POST", "/v1/query", {"query": "count games", "verify": "all"})
         self.assertEqual(s, 400, p)
+
+    def test_explore(self):
+        start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"
+        s, e, _ = call("POST", "/v1/explore", {"fen": start})
+        self.assertEqual(s, 200, e)
+        self.assertEqual((e["to_move"], e["games"]), ("white", "4"))
+        self.assertTrue(e["moves"])
+        self.assertEqual(sum(int(m["games"]) for m in e["moves"]), 4)
+        # Walk one move: the position after it is explored in turn, and the
+        # games through it are at least those that played the move.
+        m = e["moves"][0]
+        s, n, _ = call("POST", "/v1/explore", {"fen": m["fen_after"], "limit": 2})
+        self.assertEqual((s, n["to_move"]), (200, "black"))
+        self.assertGreaterEqual(int(n["games"]), int(m["games"]))
+        self.assertLessEqual(len(n["top_games"]), 2)
+        s, g, _ = call("POST", "/v1/explore", {"fen": start, "move": m["san"], "limit": 500, "offset": "0"})
+        self.assertEqual((s, len(g["top_games"])), (200, int(m["games"])))
+        self.assertEqual(call("POST", "/v1/explore", {"fen": start}, token=None)[0], 401)
+        for bad in ({"fen": "not a fen"}, {"fen": start, "limit": "x"}, {"position": start}):
+            s, err, _ = call("POST", "/v1/explore", bad)
+            self.assertEqual(s, 400, (bad, err))
+
+    def test_page(self):
+        s, html, h = call("GET", "/ui", token=None)
+        self.assertEqual(s, 200)
+        self.assertIn(b"/ui/app.js", html)
+        self.assertIn("default-src 'none'", h["Content-Security-Policy"])
+        self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+        for f, kind in (("/ui/app.js", "text/javascript"), ("/ui/app.css", "text/css")):
+            s, _, h = call("GET", f, token=None)
+            self.assertEqual((s, h["Content-Type"].split(";")[0]), (200, kind))
 
     def test_errors(self):
         s, e, _ = call("POST", "/v1/query", {"query": "games where ("})

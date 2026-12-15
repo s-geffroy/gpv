@@ -23,6 +23,8 @@ validate(served)  # raises OpenAPIValidationError on any violation
 src = open(repo + "/crates/gpv-server/src/main.rs", encoding="utf-8").read()
 routes = set(re.findall(r'\.route\(\s*"(/[^"]*)"', src))
 paths = set(served["paths"])
+# The page of the interface (/ui and its two files) is not part of the API.
+routes -= {"/ui", "/ui/app.js", "/ui/app.css"}
 assert routes == paths, f"router only: {sorted(routes - paths)}; description only: {sorted(paths - routes)}"
 print(f"OK: OpenAPI {served['openapi']} valid (openapi-spec-validator 0.9.0), {len(paths)} paths, same as the router")
 

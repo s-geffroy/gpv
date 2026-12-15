@@ -126,6 +126,21 @@ mod s35 {
         let m: Vec<(&str, u64)> = e.moves.iter().map(|m| (m.san.as_str(), m.games)).collect();
         assert_eq!(m, vec![("Nc6", 3), ("Nf6", 2)]);
         let nc6 = &e.moves[0];
+        // The position after each move: the first four FEN fields, and it
+        // can be explored in turn (the user interface walks this way).
+        let four = |f: String| f.split(' ').take(4).collect::<Vec<_>>().join(" ");
+        for m in &e.moves {
+            let after = m.fen_after.clone().expect("fen_after");
+            assert_eq!(after, four(fen_after(&format!("e4 e5 Nf3 {}", m.san))));
+            let next = b.explore(&after, &ExploreOptions::default()).unwrap();
+            assert!(
+                next.games >= m.games,
+                "{}: {} < {}",
+                m.san,
+                next.games,
+                m.games
+            );
+        }
         assert_eq!(
             (nc6.white_wins, nc6.draws, nc6.black_wins, nc6.unknown),
             (2, 0, 1, 0)

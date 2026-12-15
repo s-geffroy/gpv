@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "GP-V HTTP API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "HTTP/JSON API of GP-V, the chess game database engine. Contract: docs/HTTP.md. Every integer under a key listed in `int64_fields` of /v1/version is a decimal string (A04); `ply`, `checked`, `confirmed`, `lowest` and `highest` are JSON numbers. A query answers one page; follow `next`. A client that knows only the address starts with GET /.",
     "license": {
       "name": "MIT OR Apache-2.0"
@@ -1315,6 +1315,279 @@
             ]
           }
         }
+      },
+      "ExploreRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fen"
+        ],
+        "properties": {
+          "fen": {
+            "type": "string",
+            "description": "the position; four FEN fields are enough"
+          },
+          "move": {
+            "type": "string",
+            "description": "reference games: only those that played this move (SAN)"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "reference games per page (default 20)"
+          },
+          "offset": {
+            "$ref": "#/components/schemas/Int64"
+          }
+        },
+        "examples": [
+          {
+            "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -"
+          }
+        ]
+      },
+      "Explorer": {
+        "type": "object",
+        "required": [
+          "generation",
+          "fen",
+          "to_move",
+          "games",
+          "ended",
+          "setup",
+          "setup_included",
+          "moves",
+          "top_games",
+          "next_offset",
+          "source"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "fen": {
+            "type": "string"
+          },
+          "to_move": {
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "games": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/Int64"
+          },
+          "setup_included": {
+            "type": "boolean"
+          },
+          "moves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "san",
+                "uci",
+                "games",
+                "white_wins",
+                "draws",
+                "black_wins",
+                "unknown",
+                "fen_after"
+              ],
+              "properties": {
+                "san": {
+                  "type": "string"
+                },
+                "uci": {
+                  "type": "string"
+                },
+                "games": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "white_wins": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "draws": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "black_wins": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "unknown": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "white_elo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "mean",
+                        "count"
+                      ],
+                      "properties": {
+                        "mean": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "$ref": "#/components/schemas/Int64"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "black_elo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "mean",
+                        "count"
+                      ],
+                      "properties": {
+                        "mean": {
+                          "type": "integer"
+                        },
+                        "count": {
+                          "$ref": "#/components/schemas/Int64"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "first_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "last_date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unknown_dates": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "score of the side to move, %"
+                },
+                "performance": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "performance_games": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "fen_after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "the position after the move (four FEN fields), to explore it in turn"
+                }
+              }
+            }
+          },
+          "top_games": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "game",
+                "version",
+                "white",
+                "black",
+                "date",
+                "result",
+                "event"
+              ],
+              "properties": {
+                "game": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "version": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "white": {
+                  "type": "string"
+                },
+                "black": {
+                  "type": "string"
+                },
+                "white_elo": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "black_elo": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": "string"
+                },
+                "result": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "next_offset": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Int64"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "I01, or materialised (with the delta applied)"
+          },
+          "delta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Int64"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            ]
+          }
+        }
       }
     },
     "responses": {
@@ -1714,6 +1987,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "405": {
+            "$ref": "#/components/responses/E405"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          },
+          "504": {
+            "$ref": "#/components/responses/E504"
+          }
+        }
+      }
+    },
+    "/v1/explore": {
+      "post": {
+        "summary": "Opening explorer of a position: moves played from it, their results, ratings and the position after each; reference games",
+        "operationId": "explore",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExploreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "explorer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Explorer"
                 }
               }
             }

@@ -40,7 +40,7 @@ use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 
 /// Version of the HTTP contract, independent of the software (AAPI07).
-const API_VERSION: &str = "1.1.0";
+const API_VERSION: &str = "1.2.0";
 const OPENAPI: &str = include_str!("../openapi.json");
 
 // ---------------------------------------------------------------------
@@ -68,6 +68,9 @@ struct Config {
     shutdown_timeout: Duration,
     max_connections: usize,
     header_timeout: Duration,
+    /// `--local`: loopback only, read-only, reads without a token (the
+    /// interface of a player on their own machine).
+    local: bool,
 }
 
 /// Hosts accepted by default: the service name and the loopback only.
@@ -118,7 +121,37 @@ impl Config {
             shutdown_timeout: Duration::from_secs(env_num("GPV_SHUTDOWN_TIMEOUT_S", 20)?),
             max_connections: env_num("GPV_MAX_CONNECTIONS", 256)?,
             header_timeout: Duration::from_secs(env_num("GPV_HEADER_TIMEOUT_S", 10)?),
+            local: false,
         })
+    }
+
+    /// `gpv-server --local DIR [--port N]`: the base DIR, read-only, on
+    /// 127.0.0.1 only; reads need no token, nothing else is allowed (no
+    /// token is read). The other settings keep their defaults.
+    fn local(args: &[String]) -> Result<Self, String> {
+        let usage = "usage: gpv-server --local BASE-DIR [--port N]";
+        let (dir, port) = match args {
+            [dir] => (dir, 8787),
+            [dir, flag, port] if flag == "--port" => (
+                dir,
+                port.parse::<u16>()
+                    .map_err(|_| format!("--port: {port}: 1 to 65535"))?,
+            ),
+            _ => return Err(usage.into()),
+        };
+        let mut cfg = Self::from_env()?;
+        cfg.base = dir.into();
+        cfg.create = false;
+        cfg.write = false;
+        cfg.listen = SocketAddr::from(([127, 0, 0, 1], port));
+        cfg.allowed_hosts = vec!["127.0.0.1".into(), "localhost".into()];
+        cfg.allowed_origins = vec![
+            format!("http://127.0.0.1:{port}"),
+            format!("http://localhost:{port}"),
+        ];
+        cfg.backup_dir = cfg.base.clone();
+        cfg.local = true;
+        Ok(cfg)
     }
 }
 
@@ -166,7 +199,7 @@ fn route_scope(route: &str) -> Option<Scope> {
     match route {
         // "-": no route matched; the fallback answers 404 without a body.
         "/" | "/v1/health" | "/v1/ready" | "/v1/version" | "/v1/openapi.json" | "/v1/language"
-        | "-" => None,
+        | "/ui" | "/ui/app.js" | "/ui/app.css" | "-" => None,
         "/v1/import" => Some(Scope::Import),
         r if r.starts_with("/v1/admin/") || r == "/v1/curate" => Some(Scope::Admin),
         // Every other route, and any route added later, at least `read`.
@@ -274,6 +307,10 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn authorize(st: &AppState, headers: &HeaderMap, need: Scope) -> Result<(), ApiError> {
+    // Local mode: the machine's own user reads; nothing else is open.
+    if st.cfg.local && need == Scope::Read {
+        return Ok(());
+    }
     let unauthorized = || {
         ApiError::new(
             StatusCode::UNAUTHORIZED,
@@ -536,6 +573,45 @@ async fn version(State(st): State<Shared>) -> ApiResult {
     .into_response())
 }
 
+/// The interface for players (`/ui`): three static files built into the
+/// binary. They hold no data; the page calls the API like any client, and
+/// asks for a read token when the server is not in local mode.
+const UI_HTML: &str = include_str!("../ui/index.html");
+const UI_JS: &str = include_str!("../ui/app.js");
+const UI_CSS: &str = include_str!("../ui/app.css");
+
+fn ui_file(kind: &'static str, body: &'static str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, kind),
+            // Nothing from elsewhere: no script, style, image or connection
+            // outside this server, and no framing.
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+                 connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::REFERRER_POLICY, "no-referrer"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+async fn ui_html() -> Response {
+    ui_file("text/html; charset=utf-8", UI_HTML)
+}
+
+async fn ui_js() -> Response {
+    ui_file("text/javascript; charset=utf-8", UI_JS)
+}
+
+async fn ui_css() -> Response {
+    ui_file("text/css; charset=utf-8", UI_CSS)
+}
+
 async fn openapi() -> Response {
     ([(header::CONTENT_TYPE, "application/json")], OPENAPI).into_response()
 }
@@ -609,6 +685,40 @@ async fn content(State(st): State<Shared>, headers: HeaderMap) -> ApiResult {
 async fn stats(State(st): State<Shared>, headers: HeaderMap) -> ApiResult {
     authorize(&st, &headers, Scope::Read)?;
     json_ok(engine(&st, None, |s, _| s.handle.stat()).await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExploreBody {
+    /// The position (FEN; four fields are enough).
+    fen: String,
+    /// Reference games: only those that played this move (SAN).
+    #[serde(rename = "move")]
+    games_move: Option<String>,
+    /// Reference games: page size (default 20, at most 500).
+    limit: Option<u32>,
+    /// Reference games: rows skipped.
+    offset: Option<Value>,
+}
+
+async fn explore(State(st): State<Shared>, headers: HeaderMap, body: Bytes) -> ApiResult {
+    authorize(&st, &headers, Scope::Read)?;
+    let b: ExploreBody = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, "invalid", format!("body: {e}")))?;
+    let options = json!({
+        "games_move": b.games_move,
+        "games_limit": b.limit,
+        "games_offset": u64_of(b.offset.as_ref(), "offset")?.unwrap_or(0),
+    })
+    .to_string();
+    let fen = b.fen;
+    let timeout = st.cfg.query_timeout;
+    json_ok(
+        engine(&st, Some(timeout), move |s, _| {
+            s.handle.explore(&fen, Some(&options))
+        })
+        .await?,
+    )
 }
 
 #[derive(Deserialize)]
@@ -1102,6 +1212,9 @@ fn router(st: Shared) -> Router {
     let i = st.cfg.max_import_bytes;
     Router::new()
         .route("/", get(index))
+        .route("/ui", get(ui_html))
+        .route("/ui/app.js", get(ui_js))
+        .route("/ui/app.css", get(ui_css))
         .route("/v1/health", get(health))
         .route("/v1/ready", get(ready))
         .route("/v1/version", get(version))
@@ -1110,6 +1223,7 @@ fn router(st: Shared) -> Router {
         .route("/v1/content", get(content))
         .route("/v1/stats", get(stats))
         .route("/v1/query", post(query).layer(DefaultBodyLimit::max(q)))
+        .route("/v1/explore", post(explore).layer(DefaultBodyLimit::max(q)))
         .route("/v1/versions/{id}/pgn", get(game))
         .route("/v1/export", post(export).layer(DefaultBodyLimit::max(q)))
         .route("/v1/import", post(import).layer(DefaultBodyLimit::max(i)))
@@ -1450,7 +1564,12 @@ async fn serve(listener: tokio::net::TcpListener, st: &Shared) {
 }
 
 fn main() {
-    let cfg = match Config::from_env() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cfg = match args.split_first() {
+        Some((first, rest)) if first == "--local" => Config::local(rest),
+        _ => Config::from_env(),
+    };
+    let cfg = match cfg {
         Ok(c) => c,
         Err(e) => {
             eprintln!("configuration: {e}");
@@ -1491,8 +1610,18 @@ fn run(cfg: Config) -> Result<(), String> {
         host::create(&base).map_err(|f| f.message)?;
         log("created an empty base");
     }
+    if cfg.local && !cfg.listen.ip().is_loopback() {
+        return Err("local mode listens on the loopback only".into());
+    }
+    if !cfg.base.join("CURRENT").exists() && !cfg.base.is_file() && !cfg.create {
+        return Err(format!("{base}: no GP-V base here"));
+    }
     let handle = Handle::open(&base, cfg.write).map_err(|f| f.message)?;
-    let tokens = read_tokens(&cfg.token_dir);
+    let tokens = if cfg.local {
+        Vec::new()
+    } else {
+        read_tokens(&cfg.token_dir)
+    };
     let generation = handle.generation().map_err(|f| f.message)?;
     log(&format!(
         "GP-V server {} (API {API_VERSION}), base generation {generation}, {}, listening on {}, {} token scope(s)",
@@ -1501,6 +1630,12 @@ fn run(cfg: Config) -> Result<(), String> {
         cfg.listen,
         tokens.len()
     ));
+    if cfg.local {
+        log(&format!(
+            "local mode: reads without a token, from this machine only; open http://{}/ui",
+            cfg.listen
+        ));
+    }
     for name in interrupted_backups(&cfg.backup_dir) {
         log(&format!(
             "backups: {name} was left by an interrupted backup or is still being written; remove it if none is running"

@@ -110,7 +110,17 @@ curl -s -H "Authorization: Bearer $(cat jetons/api_read_token)" \
 
 Le contrat complet est servi sur `/v1/openapi.json` (`docs/HTTP.md`). Sous Windows, `gpv-server.exe` se lance de la même façon, avec les variables posées par `$env:NOM = "…"` ; il s'arrête par Ctrl+C ou en fermant sa fenêtre. Il est construit et vérifié par nos tests automatiques, mais pas encore essayé par un utilisateur.
 
-## 6. Signaler
+## 6. L'interface pour les joueurs
+
+Le serveur affiche aussi une page d'exploration, sur votre propre machine, sans jeton :
+
+```bash
+gpv-server --local demo            # Windows : gpv-server.exe --local demo
+```
+
+Ouvrez ensuite <http://127.0.0.1:8787/ui> dans votre navigateur. Elle affiche un échiquier, et la liste des coups joués depuis la position, avec le nombre de parties, les résultats et l'Elo moyen. Un clic sur un coup avance d'une position ; la flèche gauche revient en arrière. Un clic sur une partie de référence l'affiche en PGN. En mode `--local`, le serveur n'écoute que votre machine et refuse toute écriture. Ctrl+C l'arrête.
+
+## 7. Signaler
 
 Ouvrez un ticket sur le dépôt et choisissez le formulaire qui convient :
 - **Résultat faux** : la requête exacte, ce que vous attendiez et pourquoi, la réponse obtenue ;
@@ -119,7 +129,7 @@ Ouvrez un ticket sur le dépôt et choisissez le formulaire qui convient :
 
 N'envoyez pas de données personnelles réelles : un PGN inventé, ou la base de démonstration, suffit presque toujours. Une vulnérabilité ne va jamais dans un ticket : voir `SECURITY.md`.
 
-## 7. Limites connues de la bêta
+## 8. Limites connues de la bêta
 
 - **Le format de base peut changer d'une bêta à l'autre.** Une base s'ouvre avec la version qui l'a construite ; à chaque nouvelle bêta, retéléchargez la base de démonstration et réimportez vos fichiers.
 - Windows est construit et lancé dans nos tests automatiques, mais il a été peu utilisé. Vos retours sous Windows sont précieux.

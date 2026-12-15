@@ -10,7 +10,7 @@
 - `setup` : nombre de parties dont l'état initial est P (FEN/SetUp). Elles sont **exclues par défaut** de tout le reste ; `--include-setup` les inclut (`setup_included`) ;
 - `to_move`, `generation`, `source` (§3).
 
-**Pour chaque coup joué depuis P** (`moves`, du plus joué au moins joué, puis par SAN)
+**Pour chaque coup joué depuis P** (`moves`, du plus joué au moins joué, puis par SAN ; `fen_after` donne la position après le coup, en quatre champs FEN, pour l'explorer à son tour)
 - `san`, `uci` ;
 - `games` : nombre de parties ;
 - résultats séparés : `white_wins`, `draws`, `black_wins`, `unknown` (`*` et résultats inexploitables) ;

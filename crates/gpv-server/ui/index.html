@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GP-V — explorateur</title>
+<link rel="stylesheet" href="/ui/app.css">
+<script src="/ui/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>GP-V <span>explorateur d'ouvertures</span></h1>
+  <p id="base"></p>
+</header>
+
+<div id="token-box" hidden>
+  <form id="token-form">
+    <label for="token">Ce serveur demande un jeton de lecture :</label>
+    <input id="token" type="password" autocomplete="off" required>
+    <button type="submit">Valider</button>
+  </form>
+  <p class="note">Le jeton reste dans cet onglet et disparaît à sa fermeture.</p>
+</div>
+
+<main>
+  <section id="left">
+    <div id="board" role="img" aria-label="Échiquier"></div>
+    <div class="nav">
+      <button id="start" type="button" title="Position initiale">⏮</button>
+      <button id="back" type="button" title="Coup précédent (flèche gauche)">←</button>
+      <button id="flip" type="button" title="Retourner l'échiquier">⇅</button>
+    </div>
+    <p id="line" aria-live="polite"></p>
+    <form id="fen-form">
+      <label for="fen">Position (FEN)</label>
+      <input id="fen" spellcheck="false">
+      <button type="submit">Explorer</button>
+    </form>
+  </section>
+
+  <section id="right">
+    <p id="summary" aria-live="polite"></p>
+    <p id="error" role="alert" hidden></p>
+    <table id="moves">
+      <caption>Coups joués depuis cette position</caption>
+      <thead><tr><th scope="col">Coup</th><th scope="col">Parties</th><th scope="col">Blancs · nulle · Noirs</th><th scope="col">Elo moyen</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h2>Parties de référence</h2>
+    <ol id="games"></ol>
+    <pre id="pgn" hidden></pre>
+  </section>
+</main>
+
+<footer>
+  <p>Comptes exacts sur les parties de la base. Cliquez sur un coup pour avancer.</p>
+</footer>
+</body>
+</html>

@@ -86,6 +86,30 @@ kill -TERM "$cpid"; wait "$cpid" || status=$?
 (cd clients/ts && npm ci --no-audit --no-fund --silent && node_modules/.bin/tsc -p tsconfig.json \
   && node --test test/*.test.js) || status=$?
 kill -TERM "$tpid"; wait "$tpid" || status=$?
+# Local mode and the page (/ui): a reader of the writer's base, without
+# token, on the loopback; then the page in headless Chromium, which must
+# fill the table of moves from /v1/explore.
+"$bin" --local "$tmp/base" --port 18795 > "$tmp/local.log" 2>&1 &
+lpid=$!
+for i in $(seq 50); do GPV_LISTEN=127.0.0.1:18795 "$bin" --probe && break || sleep 0.2; done
+GPV_URL_LOCAL=http://127.0.0.1:18795 python3 -I tests/http/test_local.py || status=$?
+grep -q "local mode: reads without a token" "$tmp/local.log" || { echo "FAIL: local mode not logged" >&2; status=1; }
+"$bin" --local "$tmp/nowhere" --port 18796 > "$tmp/local2.log" 2>&1 && { echo "FAIL: --local on a missing base" >&2; status=1; }
+grep -q "no GP-V base here" "$tmp/local2.log" || { echo "FAIL: missing base not said" >&2; status=1; }
+timeout 60 chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run \
+  --user-data-dir="$tmp/chrome-ui" --virtual-time-budget=10000 --dump-dom http://127.0.0.1:18795/ui \
+  > "$tmp/ui.html" 2> "$tmp/ui-chrome.log" || true
+python3 -I - "$tmp/ui.html" <<'PY' || status=1
+import re, sys
+dom = open(sys.argv[1], encoding="utf-8").read()
+rows = re.findall(r"<tr[^>]*title=\"Jouer ([^\"]+)\"", dom)
+summary = re.search(r'id="summary"[^>]*>([^<]*)<', dom)
+squares = len(re.findall(r'<div class="[ld][ "]', dom))
+if not rows or not summary or "4 partie" not in summary.group(1) or squares != 64:
+    sys.exit(f"FAIL (page): moves {rows}, summary {summary and summary.group(1)!r}, squares {squares}")
+print(f"OK: page /ui in Chromium: {len(rows)} move(s) ({', '.join(rows)}), 64 squares")
+PY
+kill -TERM "$lpid"; wait "$lpid" || status=$?
 # Browser (SDK04): the compiled client in headless Chromium, from a page on
 # http://127.0.0.1:18793, against a server that allows that origin; the
 # writer server (no origin allowed) serves as the CORS refusal.
