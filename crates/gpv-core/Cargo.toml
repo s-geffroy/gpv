@@ -28,6 +28,10 @@ zstd-c = ["dep:zstd"]
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 
+[target.'cfg(windows)'.dependencies]
+# Free space of a volume (GetDiskFreeSpaceExW) without unsafe code here.
+fs4 = { version = "1", default-features = false, features = ["sync"] }
+
 [lints]
 workspace = true
 

@@ -80,6 +80,9 @@ mod at42 {
                 let p = e.unwrap().path();
                 if p.is_dir() {
                     stack.push(p);
+                } else if p.file_name().is_some_and(|n| n == "LOCK") {
+                    // Empty, and locked by the open writer: Windows
+                    // refuses to read it.
                 } else {
                     out.push((p.clone(), std::fs::read(&p).unwrap()));
                 }

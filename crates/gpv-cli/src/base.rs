@@ -27,7 +27,7 @@
 //!   base, with the answer of the base (G02 on a real corpus).
 
 use std::fs::File;
-use std::io::{BufReader, Read, Write};
+use std::io::{BufReader, Write};
 use std::path::Path;
 use std::time::Instant;
 
@@ -48,9 +48,7 @@ fn err(e: impl std::fmt::Display) -> String {
 /// A database identifier (FIN01): 16 random bytes from the system.
 fn new_database_id() -> Result<[u8; 16], String> {
     let mut id = [0_u8; 16];
-    File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut id))
-        .map_err(|e| format!("random identifier: {e}"))?;
+    getrandom::fill(&mut id).map_err(|e| format!("random identifier: {e}"))?;
     Ok(id)
 }
 

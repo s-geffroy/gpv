@@ -764,6 +764,9 @@ impl Base {
             let mut c = File::create_new(tmp.join("CURRENT"))?;
             c.write_all(format!("{name}\n").as_bytes())?;
             c.sync_all()?;
+            // Closed before the rename: Windows refuses to rename a
+            // directory that holds an open file.
+            drop(c);
             for d in ["segments", "sources", "manifests"] {
                 sync_dir(&tmp.join(d))?;
             }

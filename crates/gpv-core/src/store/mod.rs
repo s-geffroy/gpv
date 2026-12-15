@@ -524,7 +524,11 @@ fn available_bytes(path: &Path) -> Option<u64> {
             .ok()
             .map(|s| s.f_bavail.saturating_mul(s.f_frsize))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        fs4::available_space(path).ok()
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = path;
         None

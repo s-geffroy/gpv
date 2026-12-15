@@ -32,6 +32,13 @@ Première version. Rien n'est encore publié sur un registre (Docker, PyPI, npm,
 
 Sur 1 259 487 parties Lichess de 2013 : 2,38 Go sur disque, sources comprises ; import à 1 509 parties/s sur un cœur ; VQL en moyenne 1,75 fois le temps de DuckDB sans contrôle, et 2,41 fois avec le contrôle par défaut (`docs/PERFORMANCE.md`).
 
+### Windows : cinq défauts trouvés par les tests GitHub
+
+- `gpv base create` lisait `/dev/urandom` et échouait toujours sous Windows : l'identifiant de base vient maintenant de la source d'aléa du système, sur toutes les plateformes.
+- La réserve d'espace disque n'était pas contrôlée sous Windows (espace inconnu) : elle l'est (`fs4`), et un disque plein refuse l'écriture avant d'écrire, comme sous Linux.
+- `gpv base unpack` échouait sous Windows (accès refusé) : `CURRENT` restait ouvert pendant le renommage du dossier.
+- Test de purge : il lisait le fichier `LOCK`, verrouillé par l'écrivain ouvert, ce que Windows refuse.
+
 ### Kit des testeurs
 
 - **`docs/BETA.md`** : télécharger, dix requêtes, ses propres parties, Python, serveur local, signaler.

@@ -35,7 +35,7 @@ GP-V est sous `MIT OR Apache-2.0`. Aucune dépendance livrée n'impose de copyle
 
 **Données embarquées.** `lichess-org/chess-openings`, CC0-1.0, commit `48a8c0e` (`crates/gpv-core/data/openings/SOURCE.md`).
 
-**Crates Rust** atteints par les membres du workspace (dépendances normales et de construction, `Cargo.lock`, 11 décembre 2026) : 153 crates. La liste et les textes de licence de chaque paquet sont dans `THIRD-PARTY-LICENSES.txt`, régénéré par `python3 -I tools/licenses.py` (revue du 10 décembre 2026, FON-C5) ; l'image du serveur le porte dans `/usr/share/doc/gpv/`.
+**Crates Rust** atteints par les membres du workspace (dépendances normales et de construction, `Cargo.lock`, 15 décembre 2026) : 156 crates, dont `fs4` et sa version de `windows-sys`, sous Windows seulement (espace libre d'un disque). La liste et les textes de licence de chaque paquet sont dans `THIRD-PARTY-LICENSES.txt`, régénéré par `python3 -I tools/licenses.py` (revue du 10 décembre 2026, FON-C5) ; l'image du serveur le porte dans `/usr/share/doc/gpv/`.
 
 - Cinq paquets ne contiennent pas de fichier de licence (cozy-chess, cozy-chess-types, flatbuffers, r-efi en deux versions) : le fichier renvoie au texte standard de leur licence déclarée.
 - `zstd-sys` lie le code C de Zstandard (BSD-3-Clause, et BSD-2-Clause pour les décodeurs anciens).
@@ -86,6 +86,7 @@ GP-V est sous `MIT OR Apache-2.0`. Aucune dépendance livrée n'impose de copyle
 | find-msvc-tools | 0.1.17 | MIT OR Apache-2.0 |
 | flatbuffers | 25.12.19 | Apache-2.0 |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
+| fs4 | 1.1.1 | MIT OR Apache-2.0 |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 |
@@ -182,9 +183,11 @@ GP-V est sous `MIT OR Apache-2.0`. Aucune dépendance livrée n'impose de copyle
 | windows-core | 0.62.2 | MIT OR Apache-2.0 |
 | windows-implement | 0.60.2 | MIT OR Apache-2.0 |
 | windows-interface | 0.59.3 | MIT OR Apache-2.0 |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT |
