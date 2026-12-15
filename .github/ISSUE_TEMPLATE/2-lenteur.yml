@@ -1,0 +1,38 @@
+name: Requête lente
+description: Une requête, un import ou une commande nettement plus lents que vous ne l'attendiez.
+labels: ["performance"]
+body:
+  - type: textarea
+    id: requete
+    attributes:
+      label: Requête ou commande
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: duree
+    attributes:
+      label: Durée mesurée
+      description: Et, si vous l'avez, le temps à la deuxième exécution (cache chaud).
+    validations:
+      required: true
+  - type: textarea
+    id: base
+    attributes:
+      label: Base
+      description: Base de démonstration, ou nombre de parties et sortie de `gpv base stat`.
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Plan d'exécution
+      description: Sortie de la même requête précédée de `explain`.
+      render: json
+  - type: input
+    id: machine
+    attributes:
+      label: Machine et version
+      description: Système, processeur, mémoire, disque ; `gpv --version`.
+    validations:
+      required: true

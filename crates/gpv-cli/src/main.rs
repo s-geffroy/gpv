@@ -35,7 +35,7 @@ use gpv_core::scid::ScidBase;
 use gpv_core::zst::{Compression, ZstdReader};
 use serde_json::json;
 
-const USAGE: &str = "usage: gpv positions|export|meta FILE.pgn[.zst] [--strict] [--keep-prefix] [--annotated]\n       gpv try-import [--partial] FILE.pgn[.zst]|BASE.si4|BASE.si5...   (reports, writes nothing; to fill a base: gpv base import)\n       gpv scid BASE.si4|BASE.si5 > BASE.pgn\n       gpv base create|import|stat|verify|find|game ...\n       gpv language   (VQL described: rules, conditions, examples, grammar)\n       gpv query BASE \"VQL\" [--json] [--after CURSOR] [--reference] [--budget N] [--partial] [--ir] [--certify] [--seed N] [--unknown]\n       gpv explore BASE FEN [--include-setup] [--dedup-links] [--move SAN] [--limit N] [--offset N]";
+const USAGE: &str = "usage: gpv --version\n       gpv positions|export|meta FILE.pgn[.zst] [--strict] [--keep-prefix] [--annotated]\n       gpv try-import [--partial] FILE.pgn[.zst]|BASE.si4|BASE.si5...   (reports, writes nothing; to fill a base: gpv base import)\n       gpv scid BASE.si4|BASE.si5 > BASE.pgn\n       gpv base create|import|stat|verify|find|game ...\n       gpv language   (VQL described: rules, conditions, examples, grammar)\n       gpv query BASE \"VQL\" [--json] [--after CURSOR] [--reference] [--budget N] [--partial] [--ir] [--certify] [--seed N] [--unknown]\n       gpv explore BASE FEN [--include-setup] [--dedup-links] [--move SAN] [--limit N] [--offset N]";
 
 /// Opens a PGN file, decoding Zstandard transparently (Lichess dumps).
 pub(crate) fn open_text(path: &str) -> Result<Box<dyn BufRead>, String> {
@@ -391,6 +391,10 @@ fn main() -> ExitCode {
         [command] if command == "language" => query::language_cli(),
         [command, rest @ ..] if command == "query" => query::run_cli(rest),
         [command, rest @ ..] if command == "explore" => query::explore_cli(rest),
+        [command] if command == "--version" || command == "-V" => {
+            println!("gpv {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         _ => Err(USAGE.into()),
     };
     match result {

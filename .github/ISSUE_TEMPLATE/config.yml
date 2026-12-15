@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnérabilité
+    url: https://github.com/s-geffroy/gpv/security/advisories/new
+    about: Jamais dans un ticket public (voir SECURITY.md).

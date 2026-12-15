@@ -12,7 +12,8 @@ count games where elo.white >= 1800 and result = "1-0"
 moves where position = fen "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1" continue 3 limit 20
 ```
 
-**État : version 0.1, en développement.**
+**État : version 0.1, en développement.** Pour l'essayer en 15 minutes avec une base prête à interroger : [`docs/BETA.md`](docs/BETA.md).
+
 - L'ABI C et le format de fichier peuvent encore changer.
 - Rien n'est publié sur un registre (Docker, PyPI, npm, crates.io).
 - Tout se construit depuis ce dépôt.

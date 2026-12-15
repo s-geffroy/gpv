@@ -1,0 +1,40 @@
+# Beta-tester kit (docs/BETA.md): on a version tag, builds the command, the
+# server, the C library and the Python module for Linux and Windows, then a
+# demonstration base from one month of Lichess games (CC0), and attaches
+# them to a DRAFT release. Nothing is visible until a maintainer publishes
+# the draft by hand. No secret is used but the job's own GITHUB_TOKEN.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      # Lichess database, January 2013 (CC0); checksum published by Lichess.
+      DEMO_URL: https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
+      DEMO_SHA256: aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t gp-v-dev devenv
+      - name: Build, demonstration base, archives
+        run: >-
+          docker run --rm --user root -e HOME=/root -e TAG -e DEMO_URL -e DEMO_SHA256
+          -v "$PWD:/work" gp-v-dev bash tools/release/kit.sh
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$TAG" --draft --verify-tag
+          --title "GP-V $TAG (bêta)" --notes-file dist/NOTES.md dist/upload/*

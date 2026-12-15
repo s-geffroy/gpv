@@ -1,0 +1,43 @@
+name: Résultat faux
+description: Une réponse qui contredit les parties (compte, partie absente ou en trop, coup, certificat).
+labels: ["résultat faux"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Le défaut le plus grave pour GP-V. Merci de le rendre reproductible : la requête exacte et, si possible, une partie qui le montre.
+  - type: textarea
+    id: requete
+    attributes:
+      label: Requête
+      description: Le texte VQL exact, ou la commande lancée.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Réponse attendue, et pourquoi
+      description: Par exemple « la partie 42 commence par 1. e4 c5 et devrait être comptée ».
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Réponse obtenue
+      description: La sortie JSON, certificat compris.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: donnees
+    attributes:
+      label: Données
+      description: Base de démonstration du kit, ou un PGN minimal joint. Pas de données personnelles réelles.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Sortie de `gpv --version`, et le système (Linux, Windows…).
+    validations:
+      required: true

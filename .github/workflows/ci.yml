@@ -36,8 +36,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The version comes from rust-toolchain.toml.
-      - run: rustup toolchain install --profile minimal --component clippy,rustfmt
+      # The version comes from rust-toolchain.toml; clippy and rustfmt must
+      # be installed for that version, not for the runner's default one.
+      - run: >-
+          rustup toolchain install --profile minimal --component clippy,rustfmt
+          "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
       - if: runner.os == 'Linux'
         run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings

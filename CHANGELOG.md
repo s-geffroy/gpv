@@ -32,6 +32,13 @@ Première version. Rien n'est encore publié sur un registre (Docker, PyPI, npm,
 
 Sur 1 259 487 parties Lichess de 2013 : 2,38 Go sur disque, sources comprises ; import à 1 509 parties/s sur un cœur ; VQL en moyenne 1,75 fois le temps de DuckDB sans contrôle, et 2,41 fois avec le contrôle par défaut (`docs/PERFORMANCE.md`).
 
+### Kit des testeurs
+
+- **`docs/BETA.md`** : télécharger, dix requêtes, ses propres parties, Python, serveur local, signaler.
+- **Construction automatique** (`.github/workflows/release.yml`, `tools/release/kit.sh`) : une étiquette `v…` construit la commande et le serveur pour Linux (statiques), la commande et la bibliothèque C pour Windows, le module Python pour les deux, et une base de démonstration (Lichess, janvier 2013, CC0 : 121 332 parties, 211 Mo). Le tout va dans une version GitHub **en brouillon**, publiée à la main.
+- **Formulaires de ticket** : résultat faux, requête lente, autre défaut.
+- `gpv --version`.
+
 ### Revue du 10 décembre 2026 (avant publication)
 
 - **Fichiers abîmés ou hostiles.** Un numéro de partie faux dans une fiche pouvait faire réserver 60 Go de mémoire et arrêter le programme : la mémoire suit maintenant les parties réellement lues. Trouvé par un nouveau test (`fuzz_store`), qui modifie segments, manifestes, sources, paquets et sauvegardes en refaisant leurs sommes de contrôle : 45 000 fichiers essayés, aucun autre plantage.

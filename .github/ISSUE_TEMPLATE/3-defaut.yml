@@ -1,0 +1,24 @@
+name: Autre défaut
+description: Plantage, message d'erreur incompréhensible, installation, documentation fausse.
+labels: ["défaut"]
+body:
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui s'est passé
+    validations:
+      required: true
+  - type: textarea
+    id: reproduire
+    attributes:
+      label: Comment le reproduire
+      description: Les commandes, dans l'ordre.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version et système
+    validations:
+      required: true
