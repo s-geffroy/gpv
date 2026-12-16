@@ -110,6 +110,51 @@ if not rows or not summary or "4 partie" not in summary.group(1) or squares != 6
 print(f"OK: page /ui in Chromium: {len(rows)} move(s) ({', '.join(rows)}), 64 squares")
 PY
 kill -TERM "$lpid"; wait "$lpid" || status=$?
+# Read-only server beside the writer: personal tokens
+# (api_read_token_NAME), named in the log, never shown; the server follows
+# the generations the writer publishes.
+mkdir -p "$tmp/public-secrets"
+cp "$tmp/secrets/api_read_token" "$tmp/public-secrets/"
+head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$tmp/public-secrets/api_read_token_testeur1"
+GPV_BASE="$tmp/base" GPV_WRITE=0 GPV_CREATE=0 GPV_LISTEN=127.0.0.1:18799 GPV_TOKEN_DIR="$tmp/public-secrets" \
+  "$bin" > "$tmp/public.log" 2>&1 &
+ppid=$!
+for i in $(seq 50); do GPV_LISTEN=127.0.0.1:18799 "$bin" --probe && break || sleep 0.2; done
+GPV_URL_PUBLIC=http://127.0.0.1:18799 GPV_TOKEN_PERSONAL=$(cat "$tmp/public-secrets/api_read_token_testeur1") \
+  python3 -I - <<'PY' || status=1
+import json, os, time, urllib.error, urllib.request
+pub, w = os.environ["GPV_URL_PUBLIC"], os.environ["GPV_URL"]
+def call(url, path, token, body=None, ctype="application/json"):
+    h = {"Authorization": "Bearer " + token}
+    if body is not None:
+        h["Content-Type"] = ctype
+    req = urllib.request.Request(url + path, data=body, method="POST" if body is not None else "GET", headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, None
+count = lambda url, t: call(url, "/v1/query", t, json.dumps({"query": "count games"}).encode())
+mine = os.environ["GPV_TOKEN_PERSONAL"]
+s, before = count(pub, mine)
+assert s == 200, s
+assert call(pub, "/v1/import", mine, b"x", "application/x-chess-pgn")[0] in (401, 403)
+assert call(pub, "/v1/query", "x" * 64, b"{}")[0] == 401
+pgn = b'[White "Follow"]\n[Black "Me"]\n[Result "1-0"]\n\n1. e4 1-0\n'
+assert call(w, "/v1/import?origin=follow.pgn", os.environ["GPV_TOKEN_IMPORT"], pgn, "application/x-chess-pgn")[0] == 200
+for _ in range(40):
+    after = count(pub, mine)[1]
+    if int(after["count"]) == int(before["count"]) + 1:
+        break
+    time.sleep(0.5)
+else:
+    raise SystemExit(f"FAIL: the read-only server did not follow: {before['count']} then {after['count']}")
+print("OK: read-only server: personal token, nothing written, generation followed")
+PY
+grep -q "POST /v1/query 200 [0-9]* ms read:testeur1" "$tmp/public.log" || { echo "FAIL: personal token not named in the log" >&2; status=1; }
+grep -q "base generation .*, followed" "$tmp/public.log" || { echo "FAIL: following not logged" >&2; status=1; }
+grep -qF "$(cat "$tmp/public-secrets/api_read_token_testeur1")" "$tmp/public.log" && { echo "FAIL: token in the log" >&2; status=1; }
+kill -TERM "$ppid"; wait "$ppid" || status=$?
 # Browser (SDK04): the compiled client in headless Chromium, from a page on
 # http://127.0.0.1:18793, against a server that allows that origin; the
 # writer server (no origin allowed) serves as the CORS refusal.

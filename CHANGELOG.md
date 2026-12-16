@@ -32,6 +32,13 @@ Première version. Rien n'est encore publié sur un registre (Docker, PyPI, npm,
 
 Sur 1 259 487 parties Lichess de 2013 : 2,38 Go sur disque, sources comprises ; import à 1 509 parties/s sur un cœur ; VQL en moyenne 1,75 fois le temps de DuckDB sans contrôle, et 2,41 fois avec le contrôle par défaut (`docs/PERFORMANCE.md`).
 
+### Testeurs : jetons personnels, lecteur qui suit l'écrivain (0.1.0-beta.1)
+
+- **Jetons personnels** `api_SCOPE_token_NOM` : un par testeur, nommé dans le journal, retiré seul.
+- **Un serveur en lecture seule suit les générations** que publie l'écrivain : il rouvre la base quand elle change.
+- Accès extérieur en lecture : un second serveur en lecture seule sur la même base (`docs/HTTP.md` §2 quater).
+- Version 0.1.0-beta.1, pour le premier kit fabriqué sur GitHub.
+
 ### Windows : cinq défauts trouvés par les tests GitHub
 
 - `gpv base create` lisait `/dev/urandom` et échouait toujours sous Windows : l'identifiant de base vient maintenant de la source d'aléa du système, sur toutes les plateformes.

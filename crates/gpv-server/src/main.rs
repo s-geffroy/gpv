@@ -178,7 +178,7 @@ impl Scope {
 struct AppState {
     cfg: Config,
     handle: Handle,
-    tokens: Vec<(Scope, Vec<u8>)>,
+    tokens: Vec<Token>,
     engine: Arc<Semaphore>,
     waiting: AtomicUsize,
     draining: AtomicBool,
@@ -306,10 +306,12 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-fn authorize(st: &AppState, headers: &HeaderMap, need: Scope) -> Result<(), ApiError> {
+/// Checks the bearer token for `need`; on success, the name of the
+/// token (`read`, `read:NAME`…) for the log, `None` in local mode.
+fn authorize(st: &AppState, headers: &HeaderMap, need: Scope) -> Result<Option<String>, ApiError> {
     // Local mode: the machine's own user reads; nothing else is open.
     if st.cfg.local && need == Scope::Read {
-        return Ok(());
+        return Ok(None);
     }
     let unauthorized = || {
         ApiError::new(
@@ -328,40 +330,85 @@ fn authorize(st: &AppState, headers: &HeaderMap, need: Scope) -> Result<(), ApiE
         .ok_or_else(unauthorized)?
         .trim()
         .as_bytes();
-    let scope = st
-        .tokens
-        .iter()
-        .filter(|(_, t)| same(t, given))
-        .map(|(s, _)| *s)
-        .max()
-        .ok_or_else(unauthorized)?;
-    if scope < need {
+    // Every token is compared, so that the time does not tell which one
+    // matched; tokens are distinct (`read_tokens`), at most one matches.
+    let mut found: Option<&Token> = None;
+    for t in &st.tokens {
+        if same(&t.secret, given) {
+            found = Some(t);
+        }
+    }
+    let t = found.ok_or_else(unauthorized)?;
+    if t.scope < need {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
             "forbidden",
             format!("scope {} required", need.name()),
         ));
     }
-    Ok(())
+    Ok(Some(t.name.clone()))
 }
 
-fn read_tokens(dir: &Path) -> Vec<(Scope, Vec<u8>)> {
-    let mut out: Vec<(Scope, Vec<u8>)> = Vec::new();
+/// A bearer token: its scope, its secret, and the name the log gives it
+/// (`read` for `api_read_token`, `read:NAME` for `api_read_token_NAME`).
+struct Token {
+    scope: Scope,
+    secret: Vec<u8>,
+    name: String,
+}
+
+/// Name of a personal token file: 1 to 32 characters among a-z, 0-9
+/// and `-` (it is written in the log).
+fn token_suffix_ok(s: &str) -> bool {
+    (1..=32).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// Tokens of `dir`: `api_SCOPE_token`, and personal ones,
+/// `api_SCOPE_token_NAME` (one per tester, withdrawn alone).
+fn read_tokens(dir: &Path) -> Vec<Token> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned()))
+        .collect();
+    names.sort();
+    let mut out: Vec<Token> = Vec::new();
     for scope in [Scope::Read, Scope::Import, Scope::Admin] {
-        let path = dir.join(format!("api_{}_token", scope.name()));
-        match std::fs::read_to_string(&path) {
-            // One token in two scopes would give every reader the higher
-            // one: only the lower is kept (review 2026-12-10, SEC2-7).
-            Ok(t) if out.iter().any(|(_, o)| same(o, t.trim().as_bytes())) => log(&format!(
-                "token {}: same as a lower scope's, ignored",
-                scope.name()
-            )),
-            Ok(t) if t.trim().len() >= 32 => out.push((scope, t.trim().as_bytes().to_vec())),
-            Ok(_) => log(&format!(
-                "token {}: shorter than 32 characters, ignored",
-                scope.name()
-            )),
-            Err(_) => log(&format!("token {}: not configured", scope.name())),
+        let main = format!("api_{}_token", scope.name());
+        let prefix = format!("{main}_");
+        let mut files = vec![(main.clone(), scope.name().to_string())];
+        for n in &names {
+            if let Some(suffix) = n.strip_prefix(&prefix) {
+                if token_suffix_ok(suffix) {
+                    files.push((n.clone(), format!("{}:{suffix}", scope.name())));
+                } else {
+                    log(&format!(
+                        "token file {n}: name not allowed (a-z, 0-9, -), ignored"
+                    ));
+                }
+            }
+        }
+        for (file, name) in files {
+            match std::fs::read_to_string(dir.join(&file)) {
+                // One token in two places would give its holder the higher
+                // scope, or hide who used it: only the first is kept
+                // (review 2026-12-10, SEC2-7).
+                Ok(t) if out.iter().any(|o| same(&o.secret, t.trim().as_bytes())) => {
+                    log(&format!("token {name}: same as another, ignored"));
+                }
+                Ok(t) if t.trim().len() >= 32 => out.push(Token {
+                    scope,
+                    secret: t.trim().as_bytes().to_vec(),
+                    name,
+                }),
+                Ok(_) => log(&format!(
+                    "token {name}: shorter than 32 characters, ignored"
+                )),
+                Err(_) if file == main => log(&format!("token {name}: not configured")),
+                Err(e) => log(&format!("token {name}: {e}, ignored")),
+            }
         }
     }
     out
@@ -547,7 +594,7 @@ async fn ready(State(st): State<Shared>) -> ApiResult {
 }
 
 async fn version(State(st): State<Shared>) -> ApiResult {
-    let mut scopes: Vec<&str> = st.tokens.iter().map(|(s, _)| s.name()).collect();
+    let mut scopes: Vec<&str> = st.tokens.iter().map(|t| t.scope.name()).collect();
     scopes.dedup();
     Ok(axum::Json(json!({
         "api": API_VERSION,
@@ -1103,6 +1150,12 @@ async fn guard(State(st): State<Shared>, req: Request, next: Next) -> Response {
         .get(header::ORIGIN)
         .and_then(|h| h.to_str().ok())
         .map(str::to_ascii_lowercase);
+    let auth = route_scope(&route).map(|need| authorize(&st, req.headers(), need));
+    // Who asked, for the log: the name of the token, never the token.
+    let who = match &auth {
+        Some(Ok(Some(name))) => format!(" {name}"),
+        _ => String::new(),
+    };
     let response = if !host_allowed(&st.cfg.allowed_hosts, &host) {
         ApiError::new(StatusCode::FORBIDDEN, "forbidden", "host not allowed").into_response()
     } else if origin
@@ -1112,8 +1165,7 @@ async fn guard(State(st): State<Shared>, req: Request, next: Next) -> Response {
         ApiError::new(StatusCode::FORBIDDEN, "forbidden", "origin not allowed").into_response()
     } else if method == Method::OPTIONS {
         StatusCode::NO_CONTENT.into_response()
-    } else if let Some(Err(e)) = route_scope(&route).map(|need| authorize(&st, req.headers(), need))
-    {
+    } else if let Some(Err(e)) = auth {
         // Before the handler extracts the body (review 2026-12-10, SEC-S1).
         e.into_response()
     } else if route == "/v1/import" {
@@ -1153,7 +1205,7 @@ async fn guard(State(st): State<Shared>, req: Request, next: Next) -> Response {
     let quiet = response.status().is_success() && matches!(&*route, "/v1/health" | "/v1/ready");
     if !quiet {
         log(&format!(
-            "{method} {route} {} {} ms",
+            "{method} {route} {} {} ms{who}",
             response.status().as_u16(),
             started.elapsed().as_millis()
         ));
@@ -1335,8 +1387,8 @@ fn selftest(cfg: &Config, host: &str) -> i32 {
     let token = |s: Scope| {
         tokens
             .iter()
-            .find(|(x, _)| *x == s)
-            .map(|(_, t)| t.as_slice())
+            .find(|t| t.scope == s && t.name == s.name())
+            .map(|t| t.secret.as_slice())
     };
     let port = cfg.listen.port();
     let mut failures = 0_u32;
@@ -1604,6 +1656,29 @@ fn interrupted_backups(dir: &Path) -> Vec<String> {
     v
 }
 
+/// A read-only server follows the base it reads: every
+/// [`FOLLOW_EVERY`], if another process (the writer) published a newer
+/// generation, the base is opened again at it; queries in progress end on
+/// the generation they started with.
+const FOLLOW_EVERY: Duration = Duration::from_secs(5);
+
+async fn follow_generations(st: Shared, mut served: u64) {
+    let mut tick = tokio::time::interval(FOLLOW_EVERY);
+    loop {
+        tick.tick().await;
+        let s = Arc::clone(&st);
+        match tokio::task::spawn_blocking(move || s.handle.refresh()).await {
+            Ok(Ok(g)) if g != served => {
+                log(&format!("base generation {g}, followed"));
+                served = g;
+            }
+            Ok(Ok(_)) => {}
+            Ok(Err(f)) => log(&format!("follow: {}", f.message)),
+            Err(e) => log(&format!("follow: {e}")),
+        }
+    }
+}
+
 fn run(cfg: Config) -> Result<(), String> {
     let base = cfg.base.to_str().ok_or("GPV_BASE: not UTF-8")?.to_string();
     if cfg.create && !cfg.base.join("CURRENT").exists() && !cfg.base.is_file() {
@@ -1652,6 +1727,7 @@ fn run(cfg: Config) -> Result<(), String> {
         uploads: Arc::new(Semaphore::new(IMPORT_UPLOADS)),
         exports: Arc::new(Semaphore::new(1)),
     });
+    let follow = !st.cfg.write;
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .max_blocking_threads(64)
@@ -1661,6 +1737,9 @@ fn run(cfg: Config) -> Result<(), String> {
         let listener = tokio::net::TcpListener::bind(listen)
             .await
             .map_err(|e| format!("{listen}: {e}"))?;
+        if follow {
+            tokio::spawn(follow_generations(Arc::clone(&st), generation));
+        }
         serve(listener, &st).await;
         // The client of a long import may be gone while the engine still
         // works: "stopped" is only logged once every slot is free. The
@@ -1713,8 +1792,13 @@ mod tests {
         for (scope, t) in [("read", &a), ("import", &b), ("admin", &a)] {
             std::fs::write(dir.join(format!("api_{scope}_token")), t).unwrap();
         }
-        let scopes: Vec<&str> = read_tokens(&dir).iter().map(|(s, _)| s.name()).collect();
-        assert_eq!(scopes, ["read", "import"]);
+        // Personal tokens: named in the log, a bad name or a copy ignored.
+        let c = "c".repeat(40);
+        std::fs::write(dir.join("api_read_token_testeur-1"), &c).unwrap();
+        std::fs::write(dir.join("api_read_token_Bad"), "d".repeat(40)).unwrap();
+        std::fs::write(dir.join("api_read_token_copy"), &a).unwrap();
+        let names: Vec<String> = read_tokens(&dir).into_iter().map(|t| t.name).collect();
+        assert_eq!(names, ["read", "read:testeur-1", "import"]);
         assert_eq!(interrupted_backups(&dir), [".b1.partial-1"]);
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -644,6 +644,41 @@ impl Handle {
         Ok(serde_json::to_string(&page)?)
     }
 
+    /// For a reader: if another process (the writer) has published
+    /// another generation (`CURRENT` names another manifest), opens the
+    /// base again at it and serves it from now on; calls in progress end on
+    /// the view they started with. Returns the generation served. A writer,
+    /// or a package, has nothing to follow.
+    ///
+    /// # Errors
+    /// Forked or poisoned handle; the new generation does not open (the
+    /// old view is kept).
+    pub fn refresh(&self) -> Result<u64, Fail> {
+        let served = self.read()?.generation();
+        if self.writer {
+            return Ok(served);
+        }
+        let Ok(current) = std::fs::read_to_string(self.key.join("CURRENT")) else {
+            return Ok(served);
+        };
+        if current.trim_end() == format!("MANIFEST-{served:020}") {
+            return Ok(served);
+        }
+        // Opened outside the lock: queries go on meanwhile.
+        let fresh = Base::open(&self.key)?;
+        let generation = fresh.generation();
+        let mut base = self
+            .base
+            .write()
+            .map_err(|_| Fail::new(code::PANIC, "handle poisoned by an earlier panic"))?;
+        *base = fresh;
+        drop(base);
+        if let Ok(mut c) = self.content.lock() {
+            *c = None;
+        }
+        Ok(generation)
+    }
+
     /// Lends the open base, read-only, to `f` (the exports of other crates,
     /// K29, so that this library carries none of their dependencies).
     ///
@@ -939,6 +974,38 @@ mod tests {
         let content = h.content().unwrap_or_else(|e| panic!("{}", e.message));
         assert_eq!(content["games"].as_u64(), Some(101));
         drop(h);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A reader follows the generations its writer publishes (the
+    /// read-only server beside the writer).
+    #[test]
+    fn a_reader_follows_the_writer() {
+        let dir = std::env::temp_dir().join(format!("gpv-host-follow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.to_str().unwrap_or_default().to_string();
+        create(&path).unwrap_or_else(|e| panic!("{}", e.message));
+        let w = Handle::open(&path, true).unwrap_or_else(|e| panic!("{}", e.message));
+        let r = Handle::open(&path, false).unwrap_or_else(|e| panic!("{}", e.message));
+        let g0 = r.generation().unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!(r.refresh().ok(), Some(g0), "nothing new: same generation");
+        w.import(
+            b"[White \"A\"]\n[Black \"B\"]\n[Result \"1-0\"]\n\n1. e4 1-0\n",
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{}", e.message));
+        let g1 = w.generation().unwrap_or_else(|e| panic!("{}", e.message));
+        assert!(g1 > g0);
+        assert_eq!(
+            r.generation().ok(),
+            Some(g0),
+            "a reader keeps its view until it follows"
+        );
+        assert_eq!(r.refresh().ok(), Some(g1));
+        let content = r.content().unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!(content["games"].as_u64(), Some(1));
+        assert_eq!(w.refresh().ok(), Some(g1), "a writer has nothing to follow");
+        drop((r, w));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -8,7 +8,7 @@ w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 (cd "$here/crates/gpv-py" && maturin sdist -o "$w/sd" >/dev/null 2>&1)
 tar xzf "$w"/sd/gpv-*.tar.gz -C "$w"
-(cd "$w"/gpv-0.1.0 && CARGO_TARGET_DIR="$w/target" maturin build --release -o "$w/wheel" >/dev/null 2>&1)
+(cd "$w"/gpv-*/ && CARGO_TARGET_DIR="$w/target" maturin build --release -o "$w/wheel" >/dev/null 2>&1)
 python3 -I -c 'import glob, sys, zipfile; zipfile.ZipFile(glob.glob(sys.argv[1] + "/wheel/*.whl")[0]).extractall(sys.argv[1] + "/inst")' "$w"
 cd /
 python3 -I - "$w" "$here/tests/fixtures/contract.pgn" <<'PY'
